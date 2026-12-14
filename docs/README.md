@@ -5,7 +5,7 @@
 ## 1. `architecture/` — 網站主架構規格 (Website Architecture Specifications)
 
 - [`architecture/collection-website-architecture-spec.md`](architecture/collection-website-architecture-spec.md)  
-  **IG & Threads 跨平台個人收藏網站 — 完整架構與資料庫設計規格 (`v1.1.0`)**：涵蓋 Next.js 15 + Google Cloud Run + Neon PostgreSQL + Google Cloud Storage (GCS) + Firebase Auth 技術選型、公開／私人版權分流矩陣、6 張 PostgreSQL 核心資料表 DDL、冪等 Upsert 規則、`sharp` 雙尺寸縮圖管線、Push API 合約與雲端部署檢核表。
+  **跨平台個人知識收藏網站 (`LikeStash`) — 完整架構與資料庫設計規格 (`v1.2.0`)**：100% 相容 Meta Muse IG (`v2.1`)／Threads (`v3.1`) MVP 推送合約，並解耦預留一般網頁書籤、技術 Blog、X、YouTube 多網站擴充、`visibility` 公開展示／私密控制、內容原型驅動 UI 與三段式漸進豐富化設計。
 
 ## 2. `upstream/` — 上游 Meta Muse 基準規格與 SQLite DDL (Upstream Baselines & Schemas)
 
