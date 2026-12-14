@@ -192,6 +192,7 @@ likestash/
 ├── .dockerignore                           # Docker 容器建置忽略清單
 ├── .env.example                            # 環境變數範本檔 (複製為 .env.local 使用)
 ├── .gitignore                              # Git 版本控制忽略清單
+├── AGENTS.md                               # AI 代理常駐工程與資安守則
 ├── Dockerfile                              # Multi-stage build (相容 sharp 與 Next.js standalone)
 ├── drizzle.config.ts
 ├── next.config.ts
