@@ -671,24 +671,26 @@ likestash/
     ├── actions/
     │   └── collection-actions.ts       # 管理員單則更新 (含公開/私密切換)、批次整理、快速貼網址、匯出 Markdown
     ├── components/
+    │   ├── CollectionWorkspace.tsx     # 首頁互動狀態與篩選路由協調容器
     │   ├── PlatformTabs.tsx            # 平台與內容形態切換列 (全部 / IG / Threads + 來源與版型篩選)
     │   ├── FilterBar.tsx               # 主分類膠囊 (依登入態過濾 is_public) + Top 標籤 + 可見度/狀態篩選 + 搜尋框
-    │   ├── QuickAddUrlModal.tsx        # (預留) 管理員一鍵貼網址入庫彈窗 (自動抓 OG/oEmbed 預覽)
+    │   ├── QuickAddUrlModal.tsx        # 管理員一鍵貼網址入庫彈窗 (自動抓 OG/oEmbed 預覽)
     │   ├── DailyReviewBanner.tsx       # 每日歷史回顧精選 2 則（僅管理員登入顯示）
     │   ├── CardWallView.tsx            # 視覺卡片牆（visual / video 原型，利用 thumbnail_width/height 零 CLS）
     │   ├── ListView.tsx                # 高密度知識清單（microblog / article / repo 原型，支援標題+網域+摘要）
     │   ├── ItemDetailDrawer.tsx        # 側邊抽屜：登入懶載入 1600px 大圖、完整串文/離線 Markdown、逐字稿與筆記編輯
-    │   └── BulkActionBar.tsx           # 底部浮動批次操作列（批次分類、批次設為公開/私密、預設略過星號）
+    │   └── BulkActionBar.tsx           # 底部浮動批次操作列（批次分類、批次設為公開/私密、預設略過星號、匯出 .md）
     ├── db/
-    │   ├── index.ts                    # @neondatabase/serverless + drizzle 實例
+    │   ├── index.ts                    # @neondatabase/serverless + drizzle 延遲初始化實例
     │   └── schema.ts                   # 第 3.2 節對應之 Drizzle Schema 定義
     └── lib/
         ├── auth.ts                     # Server-side 驗證 Session Cookie、ADMIN_EMAIL_ALLOWLIST 與 INGEST_API_TOKEN
         ├── muse-verify.ts              # Bearer Key + HMAC-SHA256 時間戳簽章驗證
-        ├── url-normalizer.ts           # URL 去追蹤參數、canonical_url 提取與平台/原型自動識別
-        ├── og-parser.ts                # (預留) 零 AI OpenGraph / oEmbed 輕量解析器
+        ├── upsert-service.ts           # 統一冪等 Upsert 核心服務（強制五大資料保護不變量）
+        ├── url-normalizer.ts           # URL 去追蹤參數、canonical_url 提取、SSRF 防護與平台/原型自動識別
+        ├── og-parser.ts                # Tier 0 零 AI OpenGraph / oEmbed 輕量解析器
         ├── gcs.ts                      # GCS 安全鍵正規化、雙尺寸寫入與 30 分鐘時間窗 V4 Signed URL 簽發
-        └── search.ts                   # PostgreSQL pg_trgm + ILIKE 多關鍵詞交集查詢建構器（強制帶入 visibility 隔離）
+        └── search.ts                   # PostgreSQL pg_trgm + ILIKE 多關鍵詞交集查詢與公開/私人 DTO 建構器
 ```
 
 ### 6.2 跨平台內容原型視覺與排序設計要點 (Archetype-Driven Adaptive UI)

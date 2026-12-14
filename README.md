@@ -178,25 +178,30 @@ likestash/
 │   │               └── route.ts
 │   ├── actions/
 │   │   └── collection-actions.ts           # 管理員單則編輯 (含公開/私密)、批次整理、快速貼網址、Markdown 匯出
-│   ├── components/                         # PlatformTabs, FilterBar, CardWallView, ListView, ItemDetailDrawer 等
+│   ├── components/                         # CollectionWorkspace, PlatformTabs, FilterBar, CardWallView, ListView, ItemDetailDrawer 等
 │   ├── db/
-│   │   ├── index.ts                        # Neon Serverless 連線與 Drizzle 實例
+│   │   ├── index.ts                        # Neon Serverless 連線池與 Drizzle 延遲初始化實例
 │   │   └── schema.ts                       # PostgreSQL 資料表、約束與 GIN 索引定義
 │   └── lib/
 │       ├── auth.ts                         # Session Cookie、ADMIN_EMAIL_ALLOWLIST 與 INGEST_API_TOKEN 驗證
 │       ├── muse-verify.ts                  # Bearer API Key + HMAC-SHA256 簽章驗證器
+│       ├── upsert-service.ts               # 統一冪等 Upsert 核心服務 (強制五大資料保護不變量)
 │       ├── url-normalizer.ts               # URL 標準化去重與平台/內容原型自動識別器
-│       ├── og-parser.ts                    # (預留) 零 AI OpenGraph / oEmbed 解析器
+│       ├── og-parser.ts                    # Tier 0 零 AI OpenGraph / oEmbed 解析器 (含 SSRF 防護)
 │       ├── gcs.ts                          # GCS 安全鍵正規化、雙尺寸寫入與 30 分鐘時間窗 V4 Signed URL 簽發
-│       └── search.ts                       # pg_trgm + ILIKE 多關鍵詞交集搜尋建構器 (強制 visibility 隔離)
+│       └── search.ts                       # pg_trgm + ILIKE 多關鍵詞交集搜尋與公開/私人 DTO 硬隔離建構器
 ├── .dockerignore                           # Docker 容器建置忽略清單
 ├── .env.example                            # 環境變數範本檔 (複製為 .env.local 使用)
 ├── .gitignore                              # Git 版本控制忽略清單
 ├── AGENTS.md                               # AI 代理常駐工程與資安守則
 ├── Dockerfile                              # Multi-stage build (相容 sharp 與 Next.js standalone)
 ├── drizzle.config.ts
+├── eslint.config.mjs
 ├── next.config.ts
-└── package.json
+├── package.json
+├── pnpm-workspace.yaml
+├── postcss.config.mjs
+└── tsconfig.json
 ```
 
 ---
