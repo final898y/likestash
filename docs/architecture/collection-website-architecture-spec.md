@@ -672,6 +672,7 @@ likestash/
     │   └── collection-actions.ts       # 管理員單則更新 (含公開/私密切換)、批次整理、快速貼網址、匯出 Markdown
     ├── components/
     │   ├── CollectionWorkspace.tsx     # 首頁互動狀態與篩選路由協調容器
+    │   ├── LoginForm.tsx               # 管理員 Google OAuth 登入卡片 (接收 SSR 執行期 Firebase 組態)
     │   ├── PlatformTabs.tsx            # 平台與內容形態切換列 (全部 / IG / Threads + 來源與版型篩選)
     │   ├── FilterBar.tsx               # 主分類膠囊 (依登入態過濾 is_public) + Top 標籤 + 可見度/狀態篩選 + 搜尋框
     │   ├── QuickAddUrlModal.tsx        # 管理員一鍵貼網址入庫彈窗 (自動抓 OG/oEmbed 預覽)
@@ -710,24 +711,22 @@ likestash/
 
 ## 7. Google Cloud + Neon + Firebase 部署檢核表 (Deployment Checklist)
 
-新開專案時，依序完成以下 5 步即可上線：
+完整手把手圖文欄位對照請參閱獨立部署指南 [`docs/DEPLOYMENT.md`](../DEPLOYMENT.md)；核心上線順序如下（採用「先建專屬服務帳號」以消除新建專案尚未開通 Cloud Run 時找不到預設 `-compute@` 服務帳號的順序死結）：
 
 1. **建立 Neon PostgreSQL 資料庫**：
-   - 於 Neon 建立專案（建議選擇鄰近區域如新加坡 `ap-southeast-1`），複製 Pooled `DATABASE_URL`，執行 Drizzle migration 建立第 3.2 節資料表、`chk_media_semantics` 約束與 `pg_trgm` 索引。
-2. **建立 Google Cloud Storage (GCS) 私有 Bucket**：
-   - 區域選擇 `asia-east1`（台灣），勾選 **Enforce public access prevention on this bucket** 與 **Uniform bucket-level access**。
-   - 授予 Cloud Run 執行身分 Service Account 兩個權限：`Storage Object Admin`（讀寫縮圖）與 `Service Account Token Creator`（簽發 V4 Signed URL）。
-3. **設定 Firebase Authentication**：
-   - 於 GCP 同專案啟用 Firebase Auth → 開啟 **Google 登入提供者 (Google Sign-In Provider)**，並將 Cloud Run 網域與自訂網域加入 Authorized Domains。
-4. **寫入 Secret Manager 環境變數**：
-   - `DATABASE_URL`：Neon PostgreSQL 連線字串
-   - `GCS_BUCKET_NAME`：私有儲存桶名稱
-   - `ADMIN_EMAIL_ALLOWLIST`：你本人的 Google 帳號 Email（逗號分隔）
-   - `MUSE_IMPORT_API_KEY`：隨機產生 32+ bytes 高強度金鑰（填回 Muse 安全設定）
-   - `MUSE_WEBHOOK_HMAC_SECRET`：隨機產生 HMAC 簽章密鑰（填回 Muse 安全設定）
-   - `NEXT_PUBLIC_FIREBASE_CONFIG`：前端 Firebase 初始化公開組態
-5. **部署至 Cloud Run**：
-   - 建議組態：`--region=asia-east1 --min-instances=0 --max-instances=3 --memory=512Mi --cpu=1 --allow-unauthenticated`（設 `512Mi` 記憶體以確保 `sharp` 處理 1600px 圖檔穩定流暢，平時無流量自動縮至 0 實例不計費）。
+   - 於 Neon 建立專案（建議選擇 `ap-southeast-1`），複製 Pooled `DATABASE_URL`，執行 `pnpm db:migrate` 建立第 3.2 節資料表、`chk_media_semantics` 約束與 `pg_trgm` 索引。
+2. **設定 Firebase Authentication**：
+   - 建立 Firebase／GCP 專案 → 開啟 **Google 登入提供者 (Google Sign-In Provider)**，取得 Web App 公開組態 JSON。
+3. **先自建專屬服務帳號 `likestash-runner`、私有 GCS Bucket 與 Secret Manager**：
+   - 於 **IAM → Service Accounts** 建立 `likestash-runner`，一次授予 `Storage Object Admin`（讀寫縮圖）、`Service Account Token Creator`（簽發 V4 Signed URL）與 `Secret Manager Secret Accessor`（讀取機密）三項角色。
+   - 建立 `asia-east1`（台灣）私有 GCS Bucket（勾選 **Enforce public access prevention** 與 **Uniform**）。
+   - 於 **Secret Manager** 建立 `DATABASE_URL`、`MUSE_IMPORT_API_KEY`、`MUSE_WEBHOOK_HMAC_SECRET`。
+4. **部署至 Cloud Run（對齊新版 Console UI 選項）**：
+   - 來源連接 GitHub `main` 分支 `Dockerfile`，區域選 `asia-east1`。
+   - 外層設定：**`Authentication`** 選 **`Allow public access`**、**`Billing`** 選 **`Request-based`**（僅請求期間計費）、**`Service scaling`** 選 **`Auto scaling`（Min `0` / Max `3`）**、**`Ingress`** 選 **`All`**。
+   - 展開 **`Containers, Networking, Security`**：`Containers` 分頁設定 `512 MiB` 記憶體、填入一般環境變數（`GCS_BUCKET_NAME`、`ADMIN_EMAIL_ALLOWLIST`、`NEXT_PUBLIC_FIREBASE_CONFIG`）並掛載 3 把 Secrets；`Security` 分頁指定 `Service account` 為 `likestash-runner`。
+5. **網域白名單與上游對接**：
+   - 將 Cloud Run 產生的 `*.run.app` 網域加入 Firebase Auth **Authorized domains**，並將網址與金鑰填回上游 Meta Muse 雙空間。
 
 ---
 

@@ -27,8 +27,13 @@ export interface AdminSession {
   uid: string | null;
 }
 
+export function getPublicFirebaseConfigRaw(): string | undefined {
+  const envKey = 'NEXT_PUBLIC_FIREBASE_CONFIG';
+  return process.env[envKey]?.trim();
+}
+
 function getProjectIdFromPublicConfig(): string | undefined {
-  const raw = process.env.NEXT_PUBLIC_FIREBASE_CONFIG?.trim();
+  const raw = getPublicFirebaseConfigRaw();
   if (!raw) return undefined;
   try {
     const parsed = JSON.parse(raw) as { projectId?: string };

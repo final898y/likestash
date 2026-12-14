@@ -150,8 +150,9 @@ PostgreSQL 資料庫透過冷熱分離（Hot/Cold Table Separation）完整收�
 
 ```text
 likestash/
-├── docs/                                   # 架構規格書與上游 SQLite 對帳基準文件
+├── docs/                                   # 架構規格書、部署教學與上游 SQLite 對帳基準文件
 │   ├── README.md                           # 文件目錄導覽索引 (Documentation Index)
+│   ├── DEPLOYMENT.md                       # 手把手雲端部署指南 (對齊新版 GCP Cloud Run UI 與 Neon)
 │   ├── architecture/                       # 本專案網站核心建置規格
 │   │   └── collection-website-architecture-spec.md
 │   └── upstream/                           # 上游 Meta Muse 雙空間規格、對帳報告與 SQLite DDL
@@ -228,12 +229,12 @@ MUSE_WEBHOOK_HMAC_SECRET="your-hmac-sha256-secret"
 NEXT_PUBLIC_FIREBASE_CONFIG='{"apiKey":"...","authDomain":"...","projectId":"..."}'
 ```
 
-**五步雲端上線流程（詳見架構規格書第 7 節）：**
-1. 建立 **Neon PostgreSQL** 專案並執行 Drizzle Migration（啟用 `pg_trgm` 與 `chk_media_semantics`）。
-2. 建立台灣區（`asia-east1`）私有 **GCS Bucket**，授予 Cloud Run 服務帳號 `Storage Object Admin` 與 `Service Account Token Creator`。
-3. 於同 GCP 專案啟用 **Firebase Authentication** 之 Google 登入提供者，將網域加入授權清單。
-4. 將機密寫入 **Secret Manager**。
-5. 以容器部署至 **Google Cloud Run**（建議 `--region=asia-east1 --min-instances=0 --max-instances=3 --memory=512Mi`）。
+**五步雲端上線流程（完整逐項圖文欄位對照請見 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)）：**
+1. 建立 **Neon PostgreSQL** 專案（`ap-southeast-1` Pooled）並執行 `pnpm db:migrate`。
+2. 建立 **Firebase Authentication** 專案並啟用 Google 登入提供者。
+3. 於同 GCP 專案**先自建專屬服務帳號 `likestash-runner`**（授予 `Storage Object Admin`、`Service Account Token Creator`、`Secret Manager Secret Accessor`），再建立台灣區（`asia-east1`）私有 **GCS Bucket** 與 **Secret Manager** 機密。
+4. 以 GitHub `Dockerfile` 持續部署至 **Google Cloud Run**（`Authentication`: `Allow public access`、`Billing`: `Request-based`、`Service scaling`: `Auto scaling 0–3`、`Ingress`: `All`、`Memory`: `512 MiB`、掛載 `likestash-runner` 服務帳號）。
+5. 將 Cloud Run 產生的 `*.run.app` 網域加回 Firebase `Authorized domains`，並將網址與金鑰填回上游 Meta Muse 雙空間。
 
 ---
 
@@ -244,6 +245,7 @@ NEXT_PUBLIC_FIREBASE_CONFIG='{"apiKey":"...","authDomain":"...","projectId":"...
 | 文件定位 | 文件名稱 | 對應範圍 / 版本 | 檔案連結 | 核心內容說明 |
 | :--- | :--- | :--- | :--- | :--- |
 | **⭐ 網站主規格書** | **跨平台個人知識收藏網站完整架構規格** | **Next.js + GCP + Neon (`v1.2.0`)** | [`docs/architecture/collection-website-architecture-spec.md`](docs/architecture/collection-website-architecture-spec.md) | **本專案核心建置藍圖**：技術選型、`visibility` 公開展示與版權分流矩陣、通用解耦 PostgreSQL DDL、Muse Push API 與多網站通用收集預留設計。 |
+| **🚀 雲端部署教學** | **完整雲端部署與本地設定指南** | **Cloud Run (新版 UI) + Neon + GCS** | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | **手把手建置 SOP**：Neon 初始化、自建 `likestash-runner` 服務帳號消除順序死結、新版 Cloud Run UI 逐欄對照表與常見問題排查。 |
 | 上游 IG 規格 | IG 按愛心／珍藏整理空間規格 | Meta Muse IG (`v2.1`) | [`docs/upstream/ig-liked-space-design.md`](docs/upstream/ig-liked-space-design.md) | 統一 7 表＋FTS5 正規化架構、八大分類 `slug`、冷熱分離懶載入、代表縮圖補齊與外部推送佇列設計。 |
 | 上游 Threads 規格 | Threads 按愛心整理空間規格 | Meta Muse Threads (`v3.1`) | [`docs/upstream/threads-liked-space-spec.md`](docs/upstream/threads-liked-space-spec.md) | 1,521+ 則無損遷移、作者串文自動合併、純文字本地預篩補圖管線與外部推送 Actions 對齊規範。 |
 | 雙空間對帳報告 | IG／Threads SQLite Schema 對帳報告 | Readonly Audit (`D1–D11`) | [`docs/upstream/db-schema-crosscheck.md`](docs/upstream/db-schema-crosscheck.md) | 雙空間物理表、欄位型別、預設值、索引、FTS5 落盤與媒體語意（`D1–D11`、`N1`）完整唯讀查核結論。 |

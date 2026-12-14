@@ -6,7 +6,7 @@
 
 修改前請先讀取對應權威規格，切勿跨文件重複維護矛盾內容：
 
-- **專案總覽、目錄結構與部署速覽**：[`README.md`](./README.md) 與環境變數範本 [`.env.example`](./.env.example)
+- **專案總覽、目錄結構與部署速覽**：[`README.md`](./README.md)、環境變數範本 [`.env.example`](./.env.example) 與雲端部署指南 [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md)
 - **網站核心架構、PostgreSQL DDL、版權／可見度矩陣、Upsert 規則與 API 合約（`v1.2.0`）**：[`docs/architecture/collection-website-architecture-spec.md`](./docs/architecture/collection-website-architecture-spec.md)
 - **上游 Meta Muse 雙空間 SQLite 唯讀對帳基準（`D1–D11`、`N1`）**：[`docs/upstream/db-schema-crosscheck.md`](./docs/upstream/db-schema-crosscheck.md)
 - **上游 IG (`v2.1`) 與 Threads (`v3.1`) 空間規格及正式庫 DDL（唯讀基準，禁止修改）**：[`docs/README.md`](./docs/README.md)
