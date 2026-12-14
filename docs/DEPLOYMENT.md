@@ -69,10 +69,11 @@ flowchart LR
 
 1. 左側選單進入 **IAM & Admin → Service Accounts** → 點擊頂部 **`+ Create service account`**：
    - **Service account name**：填 `likestash-runner`（系統會自動產生 `likestash-runner@<專案ID>.iam.gserviceaccount.com`）→ 按 **Create and continue**。
-2. 在 **Permissions（Grant this service account access to project）** 步驟，依序新增以下 **3 個角色（Roles）**：
+2. 在 **Permissions（Grant this service account access to project）** 步驟，依序新增以下 **4 個角色（Roles）**：
    - **`Storage Object Admin`**（讓後端 `sharp` 能寫入與讀取私有 GCS 縮圖）
    - **`Service Account Token Creator`**（讓後端免金鑰檔直接簽發 30 分鐘時間窗 **GCS V4 Signed URL**）
    - **`Secret Manager Secret Accessor`**（讓 Cloud Run 啟動時能讀取 Secret Manager 中的機密）
+   - **`Firebase Authentication Admin`**（讓後端能驗證 Firebase ID Token 並簽發管理員 `HttpOnly` Session Cookie）
 3. 點擊 **Continue** → **Done** 完成建立！（不需要產生 JSON key 給雲端用，Cloud Run 會直接掛載此身分。）
 
 ### 3.2 建立台灣區私有 GCS Bucket
@@ -132,7 +133,7 @@ flowchart LR
      - **Environment variables**（點 **`+ Add variable`** 新增一般變數）：
        - `GCS_BUCKET_NAME` = `你的私有儲存桶名稱`
        - `ADMIN_EMAIL_ALLOWLIST` = `你的Google信箱`（多個可用逗號分隔）
-       - `NEXT_PUBLIC_FIREBASE_CONFIG` = `第二步複製的單行 JSON 字串`（登入頁已支援伺服器端執行期動態讀取，直接填在此處即可生效！）
+       - `NEXT_PUBLIC_FIREBASE_CONFIG` = `第二步複製的單行 JSON 字串`（登入頁已支援伺服器端執行期動態讀取；**請直接貼 `{...}` 本體，外層勿加單引號 `'` 或反引號 `` ` ``**）
        - *（選填）* `INGEST_API_TOKEN` = `未來給捷徑或 Web Clipper 用的自訂 Token`
      - **Secrets**（點 **`+ Reference a secret`** 掛載剛建好的 3 個機密，引用方式皆選 **`Mounted as environment variable`**，變數名稱與 Secret 同名，Version 選 `latest`）：
        - `DATABASE_URL`
@@ -140,7 +141,7 @@ flowchart LR
        - `MUSE_WEBHOOK_HMAC_SECRET`
 2. **`Security` 分頁**：
    - **Service account**：打開下拉選單，選擇步驟 3.1 建立的 **`likestash-runner`**（`likestash-runner@<專案ID>.iam.gserviceaccount.com`）！
-   - > 💡 **替代路徑（如果你跳過了步驟 3.1 直接來到這頁）**：你也可以先維持預設的 `Compute Engine default service account` 直接按最下方 **`Create`**。按下建立後 GCP 就會自動把 `<專案編號>-compute@developer.gserviceaccount.com` 建出來；等你看到服務建立後，再去 **IAM & Admin → IAM** 找到這組 `-compute@` 帳號，補上 `Storage Object Admin`、`Service Account Token Creator` 與 `Secret Manager Secret Accessor` 這 3 個角色即可！
+   - > 💡 **替代路徑（如果你跳過了步驟 3.1 直接來到這頁）**：你也可以先維持預設的 `Compute Engine default service account` 直接按最下方 **`Create`**。按下建立後 GCP 就會自動把 `<專案編號>-compute@developer.gserviceaccount.com` 建出來；等你看到服務建立後，再去 **IAM & Admin → IAM** 找到這組 `-compute@` 帳號，補上 `Storage Object Admin`、`Service Account Token Creator`、`Secret Manager Secret Accessor` 與 `Firebase Authentication Admin` 這 4 個角色即可！
 
 3. 確認無誤後點擊最左下角 **`Create`**！首次 Cloud Build 建立映像檔並部署約需 **2～4 分鐘**，完成後頂部即會顯示你的正式網址（例如 `https://likestash-xxxxxx.asia-east1.run.app`）。
 
@@ -164,7 +165,8 @@ flowchart LR
 
 | 現象 / 錯誤碼 | 常見原因 | 解決方式 |
 | :--- | :--- | :--- |
-| 管理員登入彈窗閃退或報 `auth/unauthorized-domain` | Cloud Run 產生的 `*.run.app` 網域尚未加入 Firebase 白名單 | 至 Firebase Console → Authentication → Settings → **Authorized domains** 新增該網域。 |
+| 管理員登入彈窗閃退或報 `auth/unauthorized-domain` | Cloud Run 產生的 `*.run.app` 或自訂網域尚未加入 Firebase 白名單 | 至 Firebase Console → Authentication → Settings → **Authorized domains** 新增該網域。 |
+| Google 登入後顯示 `Firebase 登入憑證驗證失敗或已過期` | Cloud Run 服務帳號缺少 Firebase Auth 權限，或跨 GCP 專案存取 | 至 GCP **IAM** 確認服務帳號擁有 **`Firebase Authentication Admin`** 角色（跨專案則需額外設 `FIREBASE_SERVICE_ACCOUNT_JSON`）。 |
 | Google 登入後顯示 `403 此 Google 帳號不在管理員白名單內` | `ADMIN_EMAIL_ALLOWLIST` 未填或大小寫／空白不符 | 檢查 Cloud Run `Variables & Secrets` 中的 `ADMIN_EMAIL_ALLOWLIST` 是否包含你登入的 Gmail。 |
 | Muse 推送縮圖報 `500` 或登入後管理員看不到縮圖 | Cloud Run 服務帳號缺少 GCS 讀寫或簽發 V4 URL 權限 | 至 GCP **IAM** 確認 Cloud Run 綁定的 Service Account 同時擁有 **`Storage Object Admin`** 與 **`Service Account Token Creator`** 兩項角色。 |
 | Muse 推送報 `401 X-Muse-Timestamp expired` | 發送端與伺服器系統時間誤差超過 ±300 秒，或 HMAC Secret 前後多了換行空白 | 確認 Secret Manager 中的 `MUSE_IMPORT_API_KEY` 與 `MUSE_WEBHOOK_HMAC_SECRET` 尾端沒有多餘換行符號。 |
