@@ -33,13 +33,12 @@ flowchart LR
    - 點擊儀表板上的 **Connect** → **務必勾選開啟 `Connection pooling`**（網址主機帶有 `-pooler`）。
    - 複製完整連線字串（`postgresql://...@ep-...-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require`）。
 3. **在本地建立 `.env.local` 並一鍵建表**：
-   - 複製範本檔 [`.env.example`](../.env.example) 為 `.env.local`，並在 PowerShell 產生兩組高強度 32-byte 隨機密鑰：
+   - 複製範本檔 [`.env.example`](../.env.example) 為 `.env.local`，並在 PowerShell 產生一組高強度 32-byte 隨機金鑰：
      ```powershell
      Copy-Item .env.example .env.local
      node -e "console.log('MUSE_IMPORT_API_KEY=' + require('crypto').randomBytes(32).toString('hex'))"
-     node -e "console.log('MUSE_WEBHOOK_HMAC_SECRET=' + require('crypto').randomBytes(32).toString('hex'))"
      ```
-   - 將 Neon 連線字串填入 `.env.local` 的 `DATABASE_URL`，將兩組隨機密鑰填入對應欄位，並將你的 Google 信箱填入 `ADMIN_EMAIL_ALLOWLIST`。
+   - 將 Neon 連線字串填入 `.env.local` 的 `DATABASE_URL`，將產生的隨機金鑰填入 `MUSE_IMPORT_API_KEY`，並將你的 Google 信箱填入 `ADMIN_EMAIL_ALLOWLIST`。
    - 執行 Drizzle 資料庫遷移（[`drizzle.config.ts`](../drizzle.config.ts) 已支援自動讀取 `.env.local`，會一次啟用 `pg_trgm`、建立 7 張表、10 組索引與八大分類 Seed）：
      ```powershell
      pnpm db:migrate
@@ -89,10 +88,10 @@ flowchart LR
 ### 3.3 將機密寫入 Secret Manager
 
 1. 左側選單進入 **Security → Secret Manager**（首次進入請點 **Enable API**）。
-2. 依序點擊 **`+ Create secret`** 建立以下 3 把機密（填入第一步 `.env.local` 裡的值）：
+2. 依序點擊 **`+ Create secret`** 建立以下 **2 把必填機密**（填入第一步 `.env.local` 裡的值）：
    - `DATABASE_URL`：Neon Pooled PostgreSQL 連線字串
-   - `MUSE_IMPORT_API_KEY`：32-byte 隨機金鑰
-   - `MUSE_WEBHOOK_HMAC_SECRET`：32-byte HMAC 簽章密鑰
+   - `MUSE_IMPORT_API_KEY`：32-byte 隨機金鑰（供 Meta Muse 安全儲存單一 API Key 驗證）
+   > *(註：`MUSE_WEBHOOK_HMAC_SECRET` 已改為選填向下相容，對接 Meta Muse 安全儲存時無須建立；若先前已建立並掛載於 Cloud Run 亦不影響單金鑰運作，無須手動移除。)*
 
 ---
 
@@ -115,7 +114,7 @@ flowchart LR
 
 | 新版 Cloud Run 介面欄位 | 應勾選／填寫之選項 | 說明與省錢／資安考量 |
 | :--- | :--- | :--- |
-| **`Authentication *`** | 🔘 **`Allow public access`**<br/>*(No authentication checks will be performed.)* | **必選此項**。讓一般瀏覽器訪客能免 IAM 憑證開啟你的公開策展展示首頁；管理員寫入與 Muse API 已由我們的 Next.js 後端 Session Cookie 與 HMAC 嚴格把關。 |
+| **`Authentication *`** | 🔘 **`Allow public access`**<br/>*(No authentication checks will be performed.)* | **必選此項**。讓一般瀏覽器訪客能免 IAM 憑證開啟你的公開策展展示首頁；管理員寫入與 Muse API 已由我們的 Next.js 後端 Session Cookie 與 Bearer API Key（及選填 HMAC）嚴格把關。 |
 | **`Billing`** | 🔘 **`Request-based`**<br/>*(Charged only when processing requests. CPU is limited outside of requests.)* | **省錢關鍵**！只有在處理 HTTP 請求的那幾百毫秒才計費，平時閒置完全不收 CPU 費用（切勿選 `Instance-based`）。 |
 | **`Service scaling`** | 🔘 **`Auto scaling`**<br/>• `Minimum number of instances`：**`0`**<br/>• `Maximum number of instances`：**`3`** | 設 `Min = 0` 代表沒人瀏覽時自動縮至零實例（`Scale-to-Zero` 零月租）；設 `Max = 3` 防止異常流量暴衝帳單。 |
 | **`Ingress`** | 🔘 **`All`**<br/>*(Allow direct access to your service from the internet)* | 允許網際網路訪客與上游 Meta Muse 雙空間直接連線呼叫。 |
@@ -135,10 +134,9 @@ flowchart LR
        - `ADMIN_EMAIL_ALLOWLIST` = `你的Google信箱`（多個可用逗號分隔）
        - `NEXT_PUBLIC_FIREBASE_CONFIG` = `第二步複製的單行 JSON 字串`（登入頁已支援伺服器端執行期動態讀取；**請直接貼 `{...}` 本體，外層勿加單引號 `'` 或反引號 `` ` ``**）
        - *（選填）* `INGEST_API_TOKEN` = `未來給捷徑或 Web Clipper 用的自訂 Token`
-     - **Secrets**（點 **`+ Reference a secret`** 掛載剛建好的 3 個機密，引用方式皆選 **`Mounted as environment variable`**，變數名稱與 Secret 同名，Version 選 `latest`）：
+     - **Secrets**（點 **`+ Reference a secret`** 掛載剛建好的 2 個必填機密，引用方式皆選 **`Mounted as environment variable`**，變數名稱與 Secret 同名，Version 選 `latest`）：
        - `DATABASE_URL`
        - `MUSE_IMPORT_API_KEY`
-       - `MUSE_WEBHOOK_HMAC_SECRET`
 2. **`Security` 分頁**：
    - **Service account**：打開下拉選單，選擇步驟 3.1 建立的 **`likestash-runner`**（`likestash-runner@<專案ID>.iam.gserviceaccount.com`）！
    - > 💡 **替代路徑（如果你跳過了步驟 3.1 直接來到這頁）**：你也可以先維持預設的 `Compute Engine default service account` 直接按最下方 **`Create`**。按下建立後 GCP 就會自動把 `<專案編號>-compute@developer.gserviceaccount.com` 建出來；等你看到服務建立後，再去 **IAM & Admin → IAM** 找到這組 `-compute@` 帳號，補上 `Storage Object Admin`、`Service Account Token Creator`、`Secret Manager Secret Accessor` 與 `Firebase Authentication Admin` 這 4 個角色即可！
@@ -154,10 +152,157 @@ flowchart LR
    - 點擊 **`Add domain`**，貼上剛拿到的 Cloud Run 網域（不含 `https://`，例如 `likestash-xxxxxx.asia-east1.run.app`；日後若有綁自訂網域也一併加入）。
    - 現在打開 `https://你的CloudRun網址/login`，使用白名單內的 Google 帳號登入，右上角就會切換為 **「管理員私人模式」**！
 2. **填回上游 Meta Muse 雙空間**：
-   - 在 Meta Muse 的 **IG 空間 (`v2.1`)** 與 **Threads 空間 (`v3.1`)** 外部推送設定填入：
-     - **外部網站 Base URL**：`https://你的CloudRun網址`（自動對應 `/api/v1/collections/import` 與 `/api/v1/collections/thumbnail`）
-     - **Bearer API Key**：`MUSE_IMPORT_API_KEY`
-     - **HMAC Secret**：`MUSE_WEBHOOK_HMAC_SECRET`
+   - 在 Meta Muse 的 **IG 空間 (`v2.1`)** 與 **Threads 空間 (`v3.1`)** 外部推送設定（安全儲存 Secret Store）填入：
+     - **外部網站 Base URL**：`https://你的CloudRun網址`（結尾不含 `/`，自動對應 `/api/v1/collections/import`、`/api/v1/collections/thumbnail` 與 `/api/v1/collections/pending-thumbnails`）
+     - **Bearer API Key**：`MUSE_IMPORT_API_KEY`（單一金鑰即可直接完成驗證與排程自動同步）
+
+### 5.1 Meta Muse 對接完整說明範本（可直接複製貼給 Muse AI）
+
+> [!TIP]
+> 以下範本已完全對齊主規格書 [`architecture/collection-website-architecture-spec.md`](./architecture/collection-website-architecture-spec.md) 第 5 節合約。首次對接或新開空間時，只需將 `<你的 Cloud Run 網址>` 替換為實際網址，整段複製貼給 Meta Muse（並於安全儲存填入 `MUSE_IMPORT_API_KEY`）即可一次接通：
+
+````markdown
+LikeStash 後端採用「單一 Bearer API Key 驗證」（無須雙密鑰 HMAC 簽章），請直接使用 Muse 的安全儲存（Secret Store）接上並啟用自動排程同步。
+
+### 1. 連線與驗證設定 (Connection & Auth)
+- **Base URL**：`https://<你的 Cloud Run 網址>`（結尾不含 `/`）
+- **驗證方式**：單一 HTTP Header
+  - `Authorization: Bearer <MUSE_IMPORT_API_KEY>`
+  - 不需要帶 `X-Muse-Timestamp` 與 `X-Muse-Signature`。
+
+---
+
+### 2. 三支推送與對帳 API 規格 (Endpoints Contract)
+
+#### (1) 批次推送文字與中繼資料：`POST /api/v1/collections/import`
+- **Headers**：
+  - `Authorization: Bearer <MUSE_IMPORT_API_KEY>`
+  - `Content-Type: application/json`
+- **Request Body**（每批上限 `250` 筆，建議每批 `50–100` 筆）：
+  ```json
+  {
+    "platform": "instagram",
+    "sync_batch_id": "ig-20261215-01",
+    "items": [
+      {
+        "media_id": "DeTCucdFARv",
+        "url": "https://www.instagram.com/p/DeTCucdFARv/",
+        "author_username": "example",
+        "author_name": "Example",
+        "author_id": "",
+        "post_type": "carousel",
+        "media_type": "CAROUSEL_ALBUM",
+        "media_count": 4,
+        "post_created_at": "2026-12-12T13:15:00Z",
+        "source_liked": 1,
+        "source_saved": 0,
+        "liked_month": "2026-12",
+        "saved_month": null,
+        "collected_sort_key": "2026-12-12T13:15:00.000Z",
+        "collected_at": "2026-12-12T13:15:00.000Z",
+        "collection_precision": "exact_observed",
+        "category_slug": "ai-agent-devtools",
+        "category_name": "AI／Agent／開發工具",
+        "category_custom": 0,
+        "tags": ["AI", "Agent"],
+        "summary": "繁體中文重點摘要...",
+        "status": "inbox",
+        "is_read": 0,
+        "is_starred": 0,
+        "note": "",
+        "understanding_status": "completed",
+        "ai_status": "enriched_done",
+        "like_count": null,
+        "repost_count": null,
+        "quote_count": null,
+        "thread_parts": 1,
+        "thread_checked": 0,
+        "thumbnail_status": "done",
+        "is_representative_only": 1,
+        "updated_at": 1797258600000,
+        "content": {
+          "raw_text": "完整內文或合併串文...",
+          "root_text": "",
+          "caption": "原始貼文 Caption...",
+          "media_summary": "畫面摘要...",
+          "transcript": "逐字稿...",
+          "transcript_truncated": 0,
+          "location_name": "",
+          "on_screen_text": [],
+          "saved_collections": [],
+          "hashtags": [],
+          "mentions": [],
+          "extracted_urls": [],
+          "extracted_entities": []
+        }
+      }
+    ]
+  }
+  ```
+- **欄位對齊與相容細節**：
+  - `platform`：填 `"instagram"` 或 `"threads"`。
+  - **分類對映（D1）**：請一律傳 `category_slug` 與 `category_name`（不要傳本地數字 `category_id`）；自訂分類（如 `custom-*`）不存在時後端會自動建立。
+  - **媒體語意（D2/D3）**：`"instagram"` 的 `media_count` 須 `>= 1` 且不可為 `"TEXT_ONLY"`；`"threads"` 純文字貼文可傳 `"media_type": "TEXT_ONLY"` 與 `"media_count": 0`。
+  - **SQLite 型別直通相容**：所有布林欄位同時接受 `0 / 1` 或 `false / true`；陣列欄位（`tags`、`on_screen_text`、`hashtags` 等）同時接受 `string[]`、JSON 字串 `'["..."]'` 或空字串 `""`。
+- **Response (`200 OK`)**（可直接回寫 `recordExternalPush`）：
+  ```json
+  {
+    "ok": true,
+    "received": 1,
+    "upserted": 1,
+    "results": [
+      {
+        "media_id": "DeTCucdFARv",
+        "ok": true,
+        "pushed_item_updated_at": 1797258600000,
+        "needs_thumbnail_upload": true
+      }
+    ]
+  }
+  ```
+  > 當 `needs_thumbnail_upload` 為 `true` 時，請接續呼叫下方 `/thumbnail` 端點上傳該筆代表縮圖。
+
+---
+
+#### (2) 單張預壓縮代表縮圖上傳：`POST /api/v1/collections/thumbnail`
+- **Headers**：
+  - `Authorization: Bearer <MUSE_IMPORT_API_KEY>`
+  - `Content-Type: multipart/form-data`
+- **FormData 欄位（共 2 個欄位）**：
+  1. `metadata`（JSON 字串）：
+     ```json
+     {
+       "platform": "instagram",
+       "media_id": "DeTCucdFARv",
+       "category_slug": "ai-agent-devtools",
+       "thumbnail_status": "done",
+       "width": 1200,
+       "height": 1600,
+       "bytes": 626688,
+       "content_type": "image/webp",
+       "is_representative_only": true,
+       "fetched_at": 1797255000000
+     }
+     ```
+  2. `file`（二進位圖檔 Binary File）：
+     - 支援格式：`webp`、`jpeg`、`png`
+     - 限制：單檔 `≤ 2.5 MB`、長邊 `≤ 1600px`
+- **Response (`200 OK`)**：
+  ```json
+  {
+    "ok": true,
+    "media_id": "DeTCucdFARv",
+    "thumbnail_pushed_at": 1797258650000
+  }
+  ```
+
+---
+
+#### (3) 查詢待補縮圖清單（斷點續傳／對帳）：`GET /api/v1/collections/pending-thumbnails`
+- **Query Parameters**：`?platform=instagram&limit=100`（`limit` 範圍 `1–500`）
+- **Headers**：`Authorization: Bearer <MUSE_IMPORT_API_KEY>`
+- **Response (`200 OK`)**：回傳網站端目前 `thumbnail_status` 仍為 `pending` 或 `failed` 的 `media_ids` 陣列與嘗試次數明細。
+````
 
 ---
 
@@ -169,4 +314,4 @@ flowchart LR
 | Google 登入後顯示 `Firebase 登入憑證驗證失敗或已過期` | Cloud Run 服務帳號缺少 Firebase Auth 權限，或跨 GCP 專案存取 | 至 GCP **IAM** 確認服務帳號擁有 **`Firebase Authentication Admin`** 角色（跨專案則需額外設 `FIREBASE_SERVICE_ACCOUNT_JSON`）。 |
 | Google 登入後顯示 `403 此 Google 帳號不在管理員白名單內` | `ADMIN_EMAIL_ALLOWLIST` 未填或大小寫／空白不符 | 檢查 Cloud Run `Variables & Secrets` 中的 `ADMIN_EMAIL_ALLOWLIST` 是否包含你登入的 Gmail。 |
 | Muse 推送縮圖報 `500` 或登入後管理員看不到縮圖 | Cloud Run 服務帳號缺少 GCS 讀寫或簽發 V4 URL 權限 | 至 GCP **IAM** 確認 Cloud Run 綁定的 Service Account 同時擁有 **`Storage Object Admin`** 與 **`Service Account Token Creator`** 兩項角色。 |
-| Muse 推送報 `401 X-Muse-Timestamp expired` | 發送端與伺服器系統時間誤差超過 ±300 秒，或 HMAC Secret 前後多了換行空白 | 確認 Secret Manager 中的 `MUSE_IMPORT_API_KEY` 與 `MUSE_WEBHOOK_HMAC_SECRET` 尾端沒有多餘換行符號。 |
+| Muse 推送報 `401 Invalid or missing Bearer token` | API Key 不一致，或 Secret Manager 金鑰前後多了換行空白 | 確認 Secret Manager 中的 `MUSE_IMPORT_API_KEY` 與填入 Meta Muse 安全儲存的值完全一致且尾端無換行符號。 |

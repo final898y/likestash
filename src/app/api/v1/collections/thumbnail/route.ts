@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     );
   }
 
-  // Multipart 簽章規則（Spec §5）：HMAC(timestamp + "." + metadataJsonString)
+  // Multipart 驗證（Spec §5）：預設驗 Bearer API Key；若附帶選填 HMAC 則簽署 timestamp + "." + metadataJsonString
   const verification = verifyMuseRequest(request.headers, metadataRaw);
   if (!verification.ok) {
     return NextResponse.json(

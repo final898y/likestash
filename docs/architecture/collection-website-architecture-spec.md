@@ -1,7 +1,7 @@
 ---
 id: "collection-website-architecture-spec"
 title: "跨平台個人知識收藏網站 (LikeStash) — 完整架構與資料庫設計規格"
-version: "1.2.0"
+version: "1.2.1"
 type: "spec"
 category: "productivity"
 tags:
@@ -19,11 +19,11 @@ tags:
 target_platform: "general"
 author: "AIArsenal"
 created_at: "2026-12-13"
-updated_at: "2026-12-14"
+updated_at: "2026-12-15"
 summary: "100% 相容 Meta Muse IG (v2.1) 與 Threads (v3.1) MVP 推送合約，同時於底層資料庫、權限可見度 (visibility)、內容原型 (content_archetype) 與通用收集 API 預留 X、YouTube、技術 Blog 與一般網頁書籤擴充能力。"
 ---
 
-# 跨平台個人知識收藏網站 (`LikeStash`) — 完整架構與資料庫設計規格（v1.2.0）
+# 跨平台個人知識收藏網站 (`LikeStash`) — 完整架構與資料庫設計規格（v1.2.1）
 
 > **摘要與用途說明**
 > 本規格書為獨立專案建置藍圖，採 **「外部合約相容、內部模型通用（Adapter Pattern over Generic Core）」** 架構：
@@ -44,7 +44,7 @@ summary: "100% 相容 Meta Muse IG (v2.1) 與 Threads (v3.1) MVP 推送合約，
 | **資料庫** | **Neon (Serverless PostgreSQL) + Drizzle ORM** | 支援無伺服器自動休眠（Free Tier 足夠容納數萬筆貼文）、原生 `pg_trgm` 中英文模糊全文檢索；採用與 Muse 空間相同的 **Drizzle ORM**，型別與遷移維護一致。 |
 | **圖片儲存** | **Google Cloud Storage (GCS 私有儲存桶)** | 設定 `Prevent public access`（完全私有）。後端使用 `sharp` 將 Muse 傳來的代表圖（長邊 ≤ 1600px, q82）額外切出列表小縮圖（寬 480px WebP），僅對已登入管理員簽發 **V4 Signed URL**。 |
 | **身分驗證** | **Firebase Authentication (Google 登入)** | 前端透過 Firebase Google OAuth 登入後換發 `HttpOnly` Session Cookie；後端以 `firebase-admin` 驗證並比對 `ADMIN_EMAIL_ALLOWLIST` 白名單。 |
-| **機密管理** | **Google Cloud Secret Manager** | 保管 `DATABASE_URL`、`MUSE_IMPORT_API_KEY`、`MUSE_WEBHOOK_HMAC_SECRET` 與 Firebase 服務帳號憑證，以環境變數注入 Cloud Run。 |
+| **機密管理** | **Google Cloud Secret Manager** | 保管 `DATABASE_URL`、`MUSE_IMPORT_API_KEY`（及選填之 `MUSE_WEBHOOK_HMAC_SECRET`）與 Firebase 服務帳號憑證，以環境變數注入 Cloud Run。 |
 | **跨庫分類對映** | **以 `category_slug` 唯一對映（對齊 D1）** | 兩空間本地 `categories.id`（4～8）對映不同且不重排；Muse 推送一律輸出 `category_slug` 與 `category_name`，網站以 `slug` Upsert 對映（支援動態自訂分類、分類描述 Prompt 與分類級公開／私密預設值）。 |
 | **媒體與縮圖語意** | **通用媒體不變量（相容 D2／D3）與 9 欄縮圖狀態機** | 解除平台名稱硬編碼：`media_type = 'TEXT_ONLY'` 時 `media_count = 0`，其餘有媒體時 `media_count >= 1`（Muse IG Adapter 另於 Zod 層保底 `>= 1`）。縮圖四態統一為 `pending / done / missing / failed`。 |
 | **多網站與收集管道解耦** | **`platform` + `ingest_source` + `content_archetype`** | 拆開「內容所屬網站（`instagram` / `threads` / `x` / `youtube` / `web`）」與「收集入口（`muse` / `quick_url` / `api_ingest`）」；以 `content_archetype` 驅動卡片渲染、以 `platform_metadata JSONB` 避免欄位爆炸。 |
@@ -494,10 +494,11 @@ CREATE INDEX idx_items_private_trgm ON collection_items USING GIN (private_searc
 
 完美銜接 Muse 雙空間已實作的 `listExternalPushQueue`、`thumbnailManifest` 與 `recordExternalPush` 三支 Actions。
 
-所有 `/api/v1/collections/*` 端點均須通過雙重驗證：
-- `Authorization: Bearer <MUSE_IMPORT_API_KEY>`
-- `X-Muse-Timestamp: <Unix 秒數>`（與伺服器時間誤差超過 ±300 秒即拒絕，防重放攻擊 Replay Attack）
-- `X-Muse-Signature: sha256=<HMAC_SHA256(MUSE_WEBHOOK_HMAC_SECRET, timestamp + "." + rawBody)>`（`multipart` 請求則簽署 `timestamp + "." + metadataJsonString`）
+所有 `/api/v1/collections/*` 端點均採用**預設單一 Bearer API Key 驗證（相容 Meta Muse 單金鑰安全儲存 Secret Store）**，並向下相容選填之 HMAC-SHA256 簽章：
+- **[必填]** `Authorization: Bearer <MUSE_IMPORT_API_KEY>`（採 `crypto.timingSafeEqual` 常數時間比對）
+- **[選填]** `X-Muse-Timestamp: <Unix 秒數>`（與伺服器時間誤差超過 ±300 秒即拒絕，防重放攻擊 Replay Attack）
+- **[選填]** `X-Muse-Signature: sha256=<HMAC_SHA256(MUSE_WEBHOOK_HMAC_SECRET, timestamp + "." + rawBody)>`（`multipart` 請求簽署 `timestamp + "." + metadataJsonString`；`GET` 請求簽署 `timestamp + "."`）
+  > 註：預設不強制要求 HMAC Header（即使環境變數仍留有舊 `MUSE_WEBHOOK_HMAC_SECRET` 亦直接放行合法 Bearer 請求）；僅當請求主動附帶簽章 Header 且伺服器設有 `MUSE_WEBHOOK_HMAC_SECRET`，或顯式設定 `MUSE_REQUIRE_HMAC=true` 時才執行 HMAC 校驗。
 
 ### 5.1 批次文字與中繼資料推送：`POST /api/v1/collections/import`
 
@@ -662,7 +663,7 @@ likestash/
     │       ├── auth/session/route.ts   # Firebase ID Token 換發 HttpOnly Session Cookie
     │       ├── items/[id]/content/route.ts # 管理員展開單則時 Lazy Load 冷資料表 (對齊 getItemContent)
     │       └── v1/
-    │           ├── collections/        # Meta Muse MVP 專用推送合約 (Bearer + HMAC)
+    │           ├── collections/        # Meta Muse MVP 專用推送合約 (Bearer Key + 選填 HMAC)
     │           │   ├── import/route.ts # 接收 Muse listExternalPushQueue 批次文字 Upsert
     │           │   ├── thumbnail/route.ts # 接收 Muse 圖檔 + sharp 雙尺寸轉存 GCS
     │           │   └── pending-thumbnails/route.ts
@@ -686,7 +687,7 @@ likestash/
     │   └── schema.ts                   # 第 3.2 節對應之 Drizzle Schema 定義
     └── lib/
         ├── auth.ts                     # Server-side 驗證 Session Cookie、ADMIN_EMAIL_ALLOWLIST 與 INGEST_API_TOKEN
-        ├── muse-verify.ts              # Bearer Key + HMAC-SHA256 時間戳簽章驗證
+        ├── muse-verify.ts              # Bearer Key 驗證器 (向下相容選填 HMAC-SHA256 時間戳簽章)
         ├── upsert-service.ts           # 統一冪等 Upsert 核心服務（強制五大資料保護不變量）
         ├── url-normalizer.ts           # URL 去追蹤參數、canonical_url 提取、SSRF 防護與平台/原型自動識別
         ├── og-parser.ts                # Tier 0 零 AI OpenGraph / oEmbed 輕量解析器
@@ -720,13 +721,13 @@ likestash/
 3. **先自建專屬服務帳號 `likestash-runner`、私有 GCS Bucket 與 Secret Manager**：
    - 於 **IAM → Service Accounts** 建立 `likestash-runner`，一次授予 `Storage Object Admin`（讀寫縮圖）、`Service Account Token Creator`（簽發 V4 Signed URL）與 `Secret Manager Secret Accessor`（讀取機密）三項角色。
    - 建立 `asia-east1`（台灣）私有 GCS Bucket（勾選 **Enforce public access prevention** 與 **Uniform**）。
-   - 於 **Secret Manager** 建立 `DATABASE_URL`、`MUSE_IMPORT_API_KEY`、`MUSE_WEBHOOK_HMAC_SECRET`。
+   - 於 **Secret Manager** 建立必填之 `DATABASE_URL` 與 `MUSE_IMPORT_API_KEY`（`MUSE_WEBHOOK_HMAC_SECRET` 為選填）。
 4. **部署至 Cloud Run（對齊新版 Console UI 選項）**：
    - 來源連接 GitHub `main` 分支 `Dockerfile`，區域選 `asia-east1`。
    - 外層設定：**`Authentication`** 選 **`Allow public access`**、**`Billing`** 選 **`Request-based`**（僅請求期間計費）、**`Service scaling`** 選 **`Auto scaling`（Min `0` / Max `3`）**、**`Ingress`** 選 **`All`**。
-   - 展開 **`Containers, Networking, Security`**：`Containers` 分頁設定 `512 MiB` 記憶體、填入一般環境變數（`GCS_BUCKET_NAME`、`ADMIN_EMAIL_ALLOWLIST`、`NEXT_PUBLIC_FIREBASE_CONFIG`）並掛載 3 把 Secrets；`Security` 分頁指定 `Service account` 為 `likestash-runner`。
+   - 展開 **`Containers, Networking, Security`**：`Containers` 分頁設定 `512 MiB` 記憶體、填入一般環境變數（`GCS_BUCKET_NAME`、`ADMIN_EMAIL_ALLOWLIST`、`NEXT_PUBLIC_FIREBASE_CONFIG`）並掛載 2 把必填 Secrets（`DATABASE_URL`、`MUSE_IMPORT_API_KEY`）；`Security` 分頁指定 `Service account` 為 `likestash-runner`。
 5. **網域白名單與上游對接**：
-   - 將 Cloud Run 產生的 `*.run.app` 網域加入 Firebase Auth **Authorized domains**，並將網址與金鑰填回上游 Meta Muse 雙空間。
+   - 將 Cloud Run 產生的 `*.run.app` 網域加入 Firebase Auth **Authorized domains**，並將網址與單一 `MUSE_IMPORT_API_KEY` 填回上游 Meta Muse 雙空間安全儲存。
 
 ---
 
@@ -734,6 +735,7 @@ likestash/
 
 | 版本 | 日期 | 修改重點 | 調整動機 / 對照說明 |
 | :--- | :--- | :--- | :--- |
+| `1.2.1` | 2026-12-15 | Meta Muse 推送驗證調整為預設單一 Bearer API Key（HMAC 改為選填 Optional） | 對齊 Meta Muse 安全儲存（Secret Store）單一金鑰託管注入機制：強制驗證 `Authorization: Bearer <MUSE_IMPORT_API_KEY>`，將 `MUSE_WEBHOOK_HMAC_SECRET`（`X-Muse-Timestamp` + `X-Muse-Signature`）改為選填向下相容（另支援 `MUSE_REQUIRE_HMAC=true` 強制模式），直接支援雲端自動排程同步。 |
 | `1.2.0` | 2026-12-14 | 跨網站通用核心解耦、公開展示私密開關 (`visibility`) 與雙軌收集預留（100% 向下相容 Muse MVP） | ① 解除 `platform`、`chk_media_semantics`、`tags.origin` 硬編碼限制，無痛支援 X、YouTube、技術 Blog 與一般網頁書籤；② 熱表新增 `title`、`canonical_url`、`domain`、`ingest_source`、`content_archetype`、`platform_metadata JSONB`；③ 新增單筆 `visibility ('public' \| 'private')` 與分類 `categories.is_public`／`description`，兼顧對外公開展示架構與私人收藏隱私；④ 冷表新增 `content_format ('plain' \| 'markdown')` 與 `extra_payload JSONB` 支援網頁離線閱讀防死鏈；⑤ GCS 路徑加入 `safe_key` 正規化；⑥ 新增第 5.4 節 `/api/v1/ingest` 與「快速貼網址」三段式漸進豐富化（零 AI OG/oEmbed 保底 → 選配外部佇列或站內 AI） |
 | `1.1.0` | 2026-12-13 | 全面對齊 IG `v2.1`、Threads `v3.1` 與 `db-schema-crosscheck.md` (`D1–D11`) | ① 跨庫分類對映改強制走 `category_slug` (`D1`)；② 補齊 `chk_media_semantics` 約束支援 Threads `TEXT_ONLY` + `media_count = 0` (`D2/D3`)；③ `collection_precision` 對齊 `'sequence_estimated'`；④ `thumbnail_status` 對齊 `'done'` 並補齊 9 欄縮圖 metadata 與 `ai_status`；⑤ 冷表補齊 `caption` 達 14 欄完全鏡像並兼容 `N1` `on_screen_text`；⑥ API 合約新增 `upstream_updated_at` 水位回傳，無縫接軌 Muse `listExternalPushQueue` 與 `recordExternalPush` |
 | `1.0.0` | 2026-12-13 | 初版建立 | 對齊舊版 `ig-liked-space-design.md` (v1.8) 與 `threads-liked-space-spec.md` (v2.4)，確立 Next.js + Cloud Run + Neon PostgreSQL + GCS 私有桶 + Firebase Auth 全端架構 |

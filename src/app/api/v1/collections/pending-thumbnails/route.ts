@@ -5,7 +5,7 @@ import { collectionItems } from '@/db/schema';
 import { verifyMuseRequest } from '@/lib/muse-verify';
 
 export async function GET(request: Request) {
-  // GET 請求無 body，以空字串計算 timestamp + "." + "" 簽章
+  // 預設驗 Bearer API Key；GET 請求無 body，若附帶選填 HMAC 則以空字串計算 timestamp + "." + "" 簽章
   const verification = verifyMuseRequest(request.headers, '');
   if (!verification.ok) {
     return NextResponse.json(

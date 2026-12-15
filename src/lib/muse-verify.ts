@@ -18,10 +18,11 @@ function safeCompareStrings(expected: string, actual: string): boolean {
 }
 
 /**
- * 驗證 Meta Muse 雙重簽章：
- * 1. Authorization: Bearer <MUSE_IMPORT_API_KEY>
- * 2. X-Muse-Timestamp: Unix 秒數（±300s）
- * 3. X-Muse-Signature: sha256=<HMAC_SHA256(MUSE_WEBHOOK_HMAC_SECRET, timestamp + "." + signedPayload)>
+ * 驗證 Meta Muse 推送請求（預設單一 Bearer API Key，選填向下相容 HMAC-SHA256）：
+ * 1. [必填] Authorization: Bearer <MUSE_IMPORT_API_KEY>（常數時間比對）
+ * 2. [選填] X-Muse-Timestamp（Unix 秒數 ±300s）+ X-Muse-Signature（sha256=<HMAC_SHA256>）
+ *    - 預設相容 Meta Muse 安全儲存（Secret Store）單一金鑰模式：僅需通過 Bearer Key 即可放行（即使舊環境仍殘留 MUSE_WEBHOOK_HMAC_SECRET 亦不阻擋未帶簽章之請求）。
+ *    - 當請求主動附帶簽章 Header 且伺服器設有 MUSE_WEBHOOK_HMAC_SECRET，或顯式設定 MUSE_REQUIRE_HMAC=true 時，執行完整 HMAC 與時間窗驗證。
  */
 export function verifyMuseRequest(
   headers: Headers,
@@ -30,12 +31,23 @@ export function verifyMuseRequest(
 ): MuseVerifyResult {
   const apiKey = process.env.MUSE_IMPORT_API_KEY?.trim();
   const hmacSecret = process.env.MUSE_WEBHOOK_HMAC_SECRET?.trim();
+  const requireHmac =
+    process.env.MUSE_REQUIRE_HMAC?.trim().toLowerCase() === 'true';
 
-  if (!apiKey || !hmacSecret) {
+  if (!apiKey) {
     return {
       ok: false,
       status: 503,
-      error: 'Server Muse credentials are not configured',
+      error: 'Server MUSE_IMPORT_API_KEY is not configured',
+    };
+  }
+
+  if (requireHmac && !hmacSecret) {
+    return {
+      ok: false,
+      status: 503,
+      error:
+        'MUSE_REQUIRE_HMAC is true but MUSE_WEBHOOK_HMAC_SECRET is not configured',
     };
   }
 
@@ -50,6 +62,13 @@ export function verifyMuseRequest(
   }
 
   const timestampHeader = headers.get('x-muse-timestamp')?.trim() ?? '';
+  const signatureHeader = headers.get('x-muse-signature')?.trim() ?? '';
+  const hasHmacHeaders = Boolean(timestampHeader || signatureHeader);
+
+  if (!requireHmac && (!hasHmacHeaders || !hmacSecret)) {
+    return { ok: true, status: 200 };
+  }
+
   if (!/^\d+$/.test(timestampHeader)) {
     return {
       ok: false,
@@ -68,8 +87,7 @@ export function verifyMuseRequest(
     };
   }
 
-  const signatureHeader = headers.get('x-muse-signature')?.trim() ?? '';
-  const expectedDigest = createHmac('sha256', hmacSecret)
+  const expectedDigest = createHmac('sha256', hmacSecret!)
     .update(`${timestampHeader}.${signedPayload}`, 'utf8')
     .digest('hex');
   const expectedHeader = `sha256=${expectedDigest}`;

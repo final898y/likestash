@@ -134,7 +134,7 @@ PostgreSQL 資料庫透過冷熱分離（Hot/Cold Table Separation）完整收�
 
 ## 🔌 資料收集與推送 API 合約速覽 (Ingestion & Push API Endpoints)
 
-- **Meta Muse MVP 推送端點 (`/api/v1/collections/*`)**：採用 **Bearer Token (`MUSE_IMPORT_API_KEY`)** 與 **HMAC-SHA256 時間戳簽章 (`X-Muse-Timestamp` ±300s + `X-Muse-Signature`)** 雙重驗證。
+- **Meta Muse MVP 推送端點 (`/api/v1/collections/*`)**：預設採用單一 **Bearer Token (`MUSE_IMPORT_API_KEY`)** 常數時間驗證（直接相容 Meta Muse 安全儲存自動排程同步）；另向下相容選填之 **HMAC-SHA256 時間戳簽章 (`X-Muse-Timestamp` ±300s + `X-Muse-Signature`)**。
 - **多網站通用收集端點 (`/api/v1/ingest`，預留擴充)**：支援管理員 Session Cookie 或獨立 `INGEST_API_TOKEN`，僅需傳入 `url` 即可自動正規化並以零 AI OpenGraph／`oEmbed` 秒抓標題與縮圖入庫（選配外部佇列或站內 AI 深度摘要）。
 
 | HTTP 方法與路徑 (Endpoint) | 功能說明 (Description) | 對接上游 / 用途 |
@@ -185,7 +185,7 @@ likestash/
 │   │   └── schema.ts                       # PostgreSQL 資料表、約束與 GIN 索引定義
 │   └── lib/
 │       ├── auth.ts                         # Session Cookie、ADMIN_EMAIL_ALLOWLIST 與 INGEST_API_TOKEN 驗證
-│       ├── muse-verify.ts                  # Bearer API Key + HMAC-SHA256 簽章驗證器
+│       ├── muse-verify.ts                  # Bearer API Key 驗證器 (向下相容選填 HMAC-SHA256 簽章)
 │       ├── upsert-service.ts               # 統一冪等 Upsert 核心服務 (強制五大資料保護不變量)
 │       ├── url-normalizer.ts               # URL 標準化去重與平台/內容原型自動識別器
 │       ├── og-parser.ts                    # Tier 0 零 AI OpenGraph / oEmbed 解析器 (含 SSRF 防護)
@@ -221,9 +221,9 @@ GCS_BUCKET_NAME="likestash-private-media"
 # 管理員 Google 帳號白名單 (逗號分隔)
 ADMIN_EMAIL_ALLOWLIST="you@example.com"
 
-# Meta Muse 推送驗證金鑰與 HMAC 密鑰 (32+ bytes 高強度隨機字串)
+# Meta Muse 推送驗證金鑰 (32+ bytes 高強度隨機字串；HMAC 密鑰為選填向下相容)
 MUSE_IMPORT_API_KEY="your-32-byte-api-key"
-MUSE_WEBHOOK_HMAC_SECRET="your-hmac-sha256-secret"
+# MUSE_WEBHOOK_HMAC_SECRET="your-optional-hmac-sha256-secret"
 
 # Firebase 前端公開組態與後端 Admin 憑證
 NEXT_PUBLIC_FIREBASE_CONFIG='{"apiKey":"...","authDomain":"...","projectId":"..."}'
@@ -234,7 +234,7 @@ NEXT_PUBLIC_FIREBASE_CONFIG='{"apiKey":"...","authDomain":"...","projectId":"...
 2. 建立 **Firebase Authentication** 專案並啟用 Google 登入提供者。
 3. 於同 GCP 專案**先自建專屬服務帳號 `likestash-runner`**（授予 `Storage Object Admin`、`Service Account Token Creator`、`Secret Manager Secret Accessor`），再建立台灣區（`asia-east1`）私有 **GCS Bucket** 與 **Secret Manager** 機密。
 4. 以 GitHub `Dockerfile` 持續部署至 **Google Cloud Run**（`Authentication`: `Allow public access`、`Billing`: `Request-based`、`Service scaling`: `Auto scaling 0–3`、`Ingress`: `All`、`Memory`: `512 MiB`、掛載 `likestash-runner` 服務帳號）。
-5. 將 Cloud Run 產生的 `*.run.app` 網域加回 Firebase `Authorized domains`，並將網址與金鑰填回上游 Meta Muse 雙空間。
+5. 將 Cloud Run 產生的 `*.run.app` 網域加回 Firebase `Authorized domains`，並將網址與單一 `MUSE_IMPORT_API_KEY` 填回上游 Meta Muse 雙空間安全儲存。
 
 ---
 
@@ -244,7 +244,7 @@ NEXT_PUBLIC_FIREBASE_CONFIG='{"apiKey":"...","authDomain":"...","projectId":"...
 
 | 文件定位 | 文件名稱 | 對應範圍 / 版本 | 檔案連結 | 核心內容說明 |
 | :--- | :--- | :--- | :--- | :--- |
-| **⭐ 網站主規格書** | **跨平台個人知識收藏網站完整架構規格** | **Next.js + GCP + Neon (`v1.2.0`)** | [`docs/architecture/collection-website-architecture-spec.md`](docs/architecture/collection-website-architecture-spec.md) | **本專案核心建置藍圖**：技術選型、`visibility` 公開展示與版權分流矩陣、通用解耦 PostgreSQL DDL、Muse Push API 與多網站通用收集預留設計。 |
+| **⭐ 網站主規格書** | **跨平台個人知識收藏網站完整架構規格** | **Next.js + GCP + Neon (`v1.2.1`)** | [`docs/architecture/collection-website-architecture-spec.md`](docs/architecture/collection-website-architecture-spec.md) | **本專案核心建置藍圖**：技術選型、`visibility` 公開展示與版權分流矩陣、通用解耦 PostgreSQL DDL、Muse Push API 與多網站通用收集預留設計。 |
 | **🚀 雲端部署教學** | **完整雲端部署與本地設定指南** | **Cloud Run (新版 UI) + Neon + GCS** | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | **手把手建置 SOP**：Neon 初始化、自建 `likestash-runner` 服務帳號消除順序死結、新版 Cloud Run UI 逐欄對照表與常見問題排查。 |
 | 上游 IG 規格 | IG 按愛心／珍藏整理空間規格 | Meta Muse IG (`v2.1`) | [`docs/upstream/ig-liked-space-design.md`](docs/upstream/ig-liked-space-design.md) | 統一 7 表＋FTS5 正規化架構、八大分類 `slug`、冷熱分離懶載入、代表縮圖補齊與外部推送佇列設計。 |
 | 上游 Threads 規格 | Threads 按愛心整理空間規格 | Meta Muse Threads (`v3.1`) | [`docs/upstream/threads-liked-space-spec.md`](docs/upstream/threads-liked-space-spec.md) | 1,521+ 則無損遷移、作者串文自動合併、純文字本地預篩補圖管線與外部推送 Actions 對齊規範。 |
