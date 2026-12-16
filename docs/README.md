@@ -6,6 +6,8 @@
 
 - [`architecture/collection-website-architecture-spec.md`](architecture/collection-website-architecture-spec.md)  
   **跨平台個人知識收藏網站 (`LikeStash`) — 完整架構與資料庫設計規格 (`v1.2.1`)**：100% 相容 Meta Muse IG (`v2.1`)／Threads (`v3.1`) MVP 推送合約，並解耦預留一般網頁書籤、技術 Blog、X、YouTube 多網站擴充、`visibility` 公開展示／私密控制、內容原型驅動 UI 與三段式漸進豐富化設計。
+- [`architecture/design.md`](architecture/design.md)  
+  **設計語言與全頁互動規格書 (`Tactile Editorial Stationery Desk`)**：定義胡桃木書桌、巴川紙方眼手帳、六色莫蘭迪和紙便利貼、三種文具原型卡片（拍立得／目錄索引卡／牛皮紙打孔書籤）與活頁閱讀抽屜之完整 Design Tokens 與互動狀態矩陣。
 - [`DEPLOYMENT.md`](DEPLOYMENT.md)  
   **完整雲端部署與本地設定指南**：對齊最新 GCP Cloud Run 介面選項（`Allow public access`、`Request-based` 計費、`Auto scaling`）、Neon 設定，以及透過自建 `likestash-runner` 專屬服務帳號消除首次部署的 IAM 順序死結。
 

@@ -100,10 +100,12 @@ export type CollectionItemDto =
   | PublicCollectionItemDto
   | AdminCollectionItemDto;
 
+export type ArchetypeFilter = ContentArchetype | 'bookmark' | 'all';
+
 export interface CollectionFeedFilters {
   q?: string;
   platform?: string;
-  archetype?: ContentArchetype | 'all';
+  archetype?: ArchetypeFilter;
   categorySlug?: string;
   tag?: string;
   status?: ItemStatus | 'all';
@@ -223,9 +225,15 @@ export async function queryCollectionFeed(
     );
   }
   if (filters.archetype && filters.archetype !== 'all') {
-    filterConditions.push(
-      eq(collectionItems.contentArchetype, filters.archetype)
-    );
+    if (filters.archetype === 'bookmark') {
+      filterConditions.push(
+        inArray(collectionItems.contentArchetype, ['article', 'video', 'repo'])
+      );
+    } else {
+      filterConditions.push(
+        eq(collectionItems.contentArchetype, filters.archetype)
+      );
+    }
   }
   if (filters.categorySlug && filters.categorySlug !== 'all') {
     filterConditions.push(eq(categories.slug, filters.categorySlug));

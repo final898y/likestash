@@ -1,28 +1,51 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { Globe, Link2, Loader2, Lock, Plus, X } from 'lucide-react';
 import { quickAddUrlAction } from '@/actions/collection-actions';
 import type { CategorySummaryDto } from '@/lib/search';
 
 interface QuickAddUrlModalProps {
   open: boolean;
+  defaultCategorySlug?: string;
   categories: CategorySummaryDto[];
   onClose: () => void;
 }
 
 export function QuickAddUrlModal({
   open,
+  defaultCategorySlug,
   categories,
   onClose,
 }: QuickAddUrlModalProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [isPending, startTransition] = useTransition();
   const [url, setUrl] = useState('');
-  const [categorySlug, setCategorySlug] = useState('ai-agent-devtools');
+  const [categorySlug, setCategorySlug] = useState(
+    defaultCategorySlug && defaultCategorySlug !== 'all'
+      ? defaultCategorySlug
+      : (categories[0]?.slug ?? 'ai-agent-devtools')
+  );
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
   const [tagsInput, setTagsInput] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (defaultCategorySlug && defaultCategorySlug !== 'all') {
+      setCategorySlug(defaultCategorySlug);
+    }
+  }, [defaultCategorySlug]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) {
+      dialog.showModal();
+    } else if (!open && dialog.open) {
+      dialog.close();
+    }
+  }, [open]);
 
   if (!open) return null;
 
@@ -52,17 +75,33 @@ export function QuickAddUrlModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl border border-stone-200 bg-white p-6 shadow-xl dark:border-stone-800 dark:bg-stone-900">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="quick-add-modal-title"
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === dialogRef.current) onClose();
+      }}
+      className="m-auto w-full max-w-lg rounded-2xl border border-[#8F7E72]/40 bg-[#FAF6EE] p-0 text-[#2C221E] shadow-2xl backdrop:bg-[#1C1109]/50 backdrop:backdrop-blur-xs"
+    >
+      <div className="p-6">
+        <div className="flex items-center justify-between border-b border-[#8F7E72]/25 pb-4">
+          <div className="flex items-center gap-2.5">
+            <div
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-[#2C221E]"
+              style={{ background: 'var(--brass-gradient)' }}
+            >
               <Link2 className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold">快速貼網址入庫</h2>
-              <p className="text-xs text-stone-500 dark:text-stone-400">
-                自動識別 YouTube / X / 技術 Blog / Web 並以零 AI 抓取 OG 標題與預覽圖
+              <h2
+                id="quick-add-modal-title"
+                className="font-serif-editorial text-base font-bold text-[#2C221E]"
+              >
+                進階剪貼入冊（附標籤與書房筆記）
+              </h2>
+              <p className="text-xs text-[#68584D]">
+                自動識別 YouTube / X / 技術 Blog / Web，零 AI 秒抓 OpenGraph 標題與預覽圖
               </p>
             </div>
           </div>
@@ -71,15 +110,15 @@ export function QuickAddUrlModal({
             type="button"
             onClick={onClose}
             aria-label="關閉視窗"
-            className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800"
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-[#8F7E72]/35 text-[#68584D] transition hover:border-[#B84A39] hover:bg-[#B84A39] hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-stone-700 dark:text-stone-300">
+            <label className="block text-xs font-medium text-[#68584D]">
               目標網址 (URL) *
             </label>
             <input
@@ -88,19 +127,19 @@ export function QuickAddUrlModal({
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://..."
-              className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm outline-none focus:border-violet-500 focus:bg-white dark:border-stone-800 dark:bg-stone-950"
+              className="mt-1 w-full rounded-xl border border-[#8F7E72]/40 bg-white/85 px-3.5 py-2.5 text-sm text-[#2C221E] outline-none focus:border-[#B84A39] focus:ring-2 focus:ring-[#B84A39]/15"
             />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-stone-700 dark:text-stone-300">
-                主分類
+              <label className="block text-xs font-medium text-[#68584D]">
+                歸入主題分類
               </label>
               <select
                 value={categorySlug}
                 onChange={(e) => setCategorySlug(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm outline-none dark:border-stone-800 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-[#8F7E72]/40 bg-white/85 px-3 py-2 text-sm text-[#2C221E] outline-none focus:border-[#B84A39]"
               >
                 {categories.map((c) => (
                   <option key={c.slug} value={c.slug}>
@@ -111,8 +150,8 @@ export function QuickAddUrlModal({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-stone-700 dark:text-stone-300">
-                公開展示權限
+              <label className="block text-xs font-medium text-[#68584D]">
+                書架可見度
               </label>
               <div className="mt-1 grid grid-cols-2 gap-1.5">
                 <button
@@ -120,57 +159,57 @@ export function QuickAddUrlModal({
                   onClick={() => setVisibility('public')}
                   className={`inline-flex items-center justify-center gap-1 rounded-xl border py-2 text-xs font-medium transition ${
                     visibility === 'public'
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                      : 'border-stone-200 text-stone-600 dark:border-stone-800 dark:text-stone-400'
+                      ? 'border-[#2E8B57] bg-[#2E8B57]/12 text-[#2E8B57]'
+                      : 'border-[#8F7E72]/35 text-[#68584D]'
                   }`}
                 >
                   <Globe className="h-3.5 w-3.5" />
-                  公開展示
+                  公開書架
                 </button>
                 <button
                   type="button"
                   onClick={() => setVisibility('private')}
                   className={`inline-flex items-center justify-center gap-1 rounded-xl border py-2 text-xs font-medium transition ${
                     visibility === 'private'
-                      ? 'border-amber-600 bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
-                      : 'border-stone-200 text-stone-600 dark:border-stone-800 dark:text-stone-400'
+                      ? 'border-[#C88A24] bg-[#F5DBA2]/45 text-[#84581B]'
+                      : 'border-[#8F7E72]/35 text-[#68584D]'
                   }`}
                 >
                   <Lock className="h-3.5 w-3.5" />
-                  僅本人私密
+                  私密書房
                 </button>
               </div>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-stone-700 dark:text-stone-300">
-              標籤（選填，以逗號或空白分隔）
+            <label className="block text-xs font-medium text-[#68584D]">
+              索引標籤（選填，以逗號或空白分隔）
             </label>
             <input
               type="text"
               value={tagsInput}
               onChange={(e) => setTagsInput(e.target.value)}
               placeholder="Next.js, CloudRun, 架構設計"
-              className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-sm outline-none dark:border-stone-800 dark:bg-stone-950"
+              className="mt-1 w-full rounded-xl border border-[#8F7E72]/40 bg-white/85 px-3.5 py-2 text-sm text-[#2C221E] outline-none focus:border-[#B84A39]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-stone-700 dark:text-stone-300">
-              個人筆記（選填，僅管理員本人可見）
+            <label className="block text-xs font-medium text-[#68584D]">
+              書房私密筆記（選填，僅管理員本人可見）
             </label>
             <textarea
               rows={2}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="記錄收藏動機或待辦事項..."
-              className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-sm outline-none dark:border-stone-800 dark:bg-stone-950"
+              className="mt-1 w-full rounded-xl border border-[#8F7E72]/40 bg-white/85 px-3.5 py-2 text-sm text-[#2C221E] outline-none focus:border-[#B84A39]"
             />
           </div>
 
           {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+            <div className="rounded-xl border border-[#B84A39]/40 bg-[#B84A39]/10 p-3 text-xs text-[#B84A39]">
               {error}
             </div>
           )}
@@ -179,25 +218,25 @@ export function QuickAddUrlModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl px-4 py-2 text-xs font-medium text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800"
+              className="rounded-full px-4 py-2 text-xs font-medium text-[#68584D] hover:bg-[#F2E8D7]"
             >
               取消
             </button>
             <button
               type="submit"
               disabled={isPending || !url.trim()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-500 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#2C221E] px-4 py-2 text-xs font-semibold text-[#FAF6EE] transition hover:bg-[#B84A39] disabled:opacity-50"
             >
               {isPending ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <Plus className="h-3.5 w-3.5" />
               )}
-              {isPending ? '正在解析並入庫...' : '立即入庫'}
+              {isPending ? '正在解析並入冊...' : '立即入冊'}
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 }

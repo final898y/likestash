@@ -49,14 +49,20 @@ export function BulkActionBar({
         skipStarred,
       });
       setFeedback(
-        res.ok ? `已更新 ${res.updatedCount} 則分類並啟用防覆蓋鎖定` : (res.error ?? '更新失敗')
+        res.ok
+          ? `已更新 ${res.updatedCount} 則分類並啟用防覆蓋鎖定`
+          : (res.error ?? '更新失敗')
       );
       if (res.ok) onClearSelection();
     });
   }
 
   function handleBulkVisibility(vis: 'public' | 'private') {
-    if (!confirmLargeBatch(vis === 'public' ? '設為公開展示' : '設為僅本人私密')) {
+    if (
+      !confirmLargeBatch(
+        vis === 'public' ? '設為公開書架' : '設為私密書房'
+      )
+    ) {
       return;
     }
     startTransition(async () => {
@@ -112,19 +118,22 @@ export function BulkActionBar({
   }
 
   return (
-    <div className="fixed inset-x-4 bottom-5 z-40 mx-auto max-w-4xl rounded-2xl border border-stone-300 bg-stone-900/95 p-3.5 text-white shadow-xl backdrop-blur-md dark:border-stone-700">
+    <div className="fixed inset-x-4 bottom-5 z-40 mx-auto max-w-4xl rounded-xl border border-[#B5843C]/60 bg-[#2C221E]/96 p-3.5 text-[#FAF6EE] shadow-2xl backdrop-blur-md">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="rounded-lg bg-violet-600 px-2.5 py-1 text-xs font-semibold">
-            已選取 {count} 則
+          <span
+            className="rounded-md px-2.5 py-1 text-xs font-bold text-[#2C221E]"
+            style={{ background: 'var(--brass-gradient)' }}
+          >
+            已選取 {count} 則藏書
           </span>
 
-          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-stone-300">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[#F2E8D7]/85">
             <input
               type="checkbox"
               checked={skipStarred}
               onChange={(e) => setSkipStarred(e.target.checked)}
-              className="rounded border-stone-600"
+              className="rounded border-[#8F7E72] accent-[#B84A39]"
             />
             封存時略過星號項目
           </label>
@@ -136,7 +145,7 @@ export function BulkActionBar({
               value={targetCategory}
               onChange={(e) => setTargetCategory(e.target.value)}
               aria-label="批次切換分類"
-              className="rounded-lg border border-stone-700 bg-stone-800 px-2.5 py-1.5 text-xs text-white outline-none"
+              className="rounded-lg border border-[#8F7E72]/50 bg-[#3B2E29] px-2.5 py-1.5 text-xs text-[#FAF6EE] outline-none"
             >
               <option value="">選擇目標分類...</option>
               {categories.map((c) => (
@@ -149,7 +158,7 @@ export function BulkActionBar({
               type="button"
               disabled={!targetCategory || isPending}
               onClick={handleBulkCategory}
-              className="rounded-lg bg-stone-700 px-2.5 py-1.5 text-xs font-medium hover:bg-stone-600 disabled:opacity-40"
+              className="rounded-lg bg-[#68584D] px-2.5 py-1.5 text-xs font-medium text-[#FAF6EE] hover:bg-[#8F7E72] disabled:opacity-40"
             >
               套用分類
             </button>
@@ -159,9 +168,9 @@ export function BulkActionBar({
             type="button"
             disabled={isPending}
             onClick={() => handleBulkVisibility('public')}
-            className="inline-flex items-center gap-1 rounded-lg bg-stone-800 px-2.5 py-1.5 text-xs font-medium hover:bg-stone-700"
+            className="inline-flex items-center gap-1 rounded-lg bg-[#2E8B57]/85 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#2E8B57]"
           >
-            <Globe className="h-3.5 w-3.5 text-emerald-400" />
+            <Globe className="h-3.5 w-3.5" />
             設為公開
           </button>
 
@@ -169,9 +178,9 @@ export function BulkActionBar({
             type="button"
             disabled={isPending}
             onClick={() => handleBulkVisibility('private')}
-            className="inline-flex items-center gap-1 rounded-lg bg-stone-800 px-2.5 py-1.5 text-xs font-medium hover:bg-stone-700"
+            className="inline-flex items-center gap-1 rounded-lg bg-[#966624] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#B5843C]"
           >
-            <Lock className="h-3.5 w-3.5 text-amber-400" />
+            <Lock className="h-3.5 w-3.5" />
             設為私密
           </button>
 
@@ -179,7 +188,7 @@ export function BulkActionBar({
             type="button"
             disabled={isPending}
             onClick={handleBulkArchive}
-            className="inline-flex items-center gap-1 rounded-lg bg-stone-800 px-2.5 py-1.5 text-xs font-medium hover:bg-rose-900/70"
+            className="inline-flex items-center gap-1 rounded-lg bg-[#B84A39] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#953628]"
           >
             <Archive className="h-3.5 w-3.5" />
             封存
@@ -189,21 +198,21 @@ export function BulkActionBar({
             type="button"
             disabled={isPending}
             onClick={handleExportMarkdown}
-            className="inline-flex items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-medium hover:bg-violet-500"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#8F7E72]/60 px-2.5 py-1.5 text-xs font-medium text-[#FAF6EE] hover:bg-white/10"
           >
             {isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Download className="h-3.5 w-3.5" />
             )}
-            匯出 .md
+            匯出 MD
           </button>
 
           <button
             type="button"
             onClick={onClearSelection}
             aria-label="取消選取"
-            className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-800 hover:text-white"
+            className="rounded-lg p-1.5 text-[#F2E8D7]/70 hover:bg-white/10 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
@@ -211,7 +220,7 @@ export function BulkActionBar({
       </div>
 
       {feedback && (
-        <p className="mt-2 text-xs text-violet-300">{feedback}</p>
+        <div className="mt-2 text-xs text-[#F5DBA2]">{feedback}</div>
       )}
     </div>
   );

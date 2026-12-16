@@ -5,7 +5,7 @@ import type {
   VisibilityMode,
 } from '@/db/schema';
 import { getAdminSession } from '@/lib/auth';
-import { queryCollectionFeed } from '@/lib/search';
+import { queryCollectionFeed, type ArchetypeFilter } from '@/lib/search';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,12 +16,13 @@ function firstParam(val: string | string[] | undefined): string {
   return val ?? '';
 }
 
-const VALID_ARCHETYPES = new Set<ContentArchetype>([
+const VALID_ARCHETYPES = new Set<ContentArchetype | 'bookmark'>([
   'visual',
   'microblog',
   'video',
   'article',
   'repo',
+  'bookmark',
 ]);
 const VALID_STATUS = new Set<ItemStatus>([
   'inbox',
@@ -40,10 +41,10 @@ export default async function HomePage(props: {
   ]);
 
   const platform = firstParam(params.platform).toLowerCase() || 'all';
-  const rawArchetype = firstParam(params.archetype) as ContentArchetype;
-  const archetype: ContentArchetype | 'all' = VALID_ARCHETYPES.has(
-    rawArchetype
-  )
+  const rawArchetype = firstParam(params.archetype) as
+    | ContentArchetype
+    | 'bookmark';
+  const archetype: ArchetypeFilter = VALID_ARCHETYPES.has(rawArchetype)
     ? rawArchetype
     : 'all';
 
@@ -65,15 +66,19 @@ export default async function HomePage(props: {
 
   const starredOnly = firstParam(params.starred) === '1';
 
-  // 智慧檢視預設（Spec §6.2 #1）：Instagram / visual 原型預設卡片牆，Threads / 全部預設文字摘要清單
+  // 已驗證管理員可選擇以 ?preview=public 檢視真實伺服器端隔離後的「公開書架」視角；
+  // 未登入訪客永遠強制 effectiveIsAdmin = false，絕不外洩任何私密資料或簽署縮圖。
+  const previewPublic =
+    session.isAdmin && firstParam(params.preview) === 'public';
+  const effectiveIsAdmin = session.isAdmin && !previewPublic;
+
+  // 預設呈現三欄文具卡片牆（拍立得 / 目錄索引卡 / 牛皮紙書籤），亦支援切換為書目清單（list）
   const rawView = firstParam(params.view);
-  const defaultView: 'wall' | 'list' =
-    platform === 'instagram' || archetype === 'visual' ? 'wall' : 'list';
-  const viewMode: 'wall' | 'list' =
-    rawView === 'wall' || rawView === 'list' ? rawView : defaultView;
+  const viewMode: 'wall' | 'list' = rawView === 'list' ? 'list' : 'wall';
 
   const rawPage = Number(firstParam(params.page) || '1');
-  const page = Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1;
+  const page =
+    Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1;
 
   const feed = await queryCollectionFeed(
     {
@@ -89,13 +94,15 @@ export default async function HomePage(props: {
       viewMode,
       page,
     },
-    session.isAdmin
+    effectiveIsAdmin
   );
 
   return (
     <CollectionWorkspace
       feed={feed}
       adminEmail={session.email}
+      hasAdminSession={session.isAdmin}
+      previewPublic={previewPublic}
       initialFilters={{
         platform,
         archetype,

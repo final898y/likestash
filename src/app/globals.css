@@ -1,18 +1,593 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   LikeStash — Tactile Editorial Stationery Desk Design System (design.md)
+   ========================================================================== */
+
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+
+  /* 2.1 核心色彩變數 (Design Tokens) */
+  --desk-wood-base: #654731;
+  --paper-base: #FAF6EE;
+  --paper-ledger: #F2E8D7;
+  --paper-ruled: rgba(155, 138, 116, 0.14);
+
+  --ink-primary: #2C221E;
+  --ink-secondary: #68584D;
+  --ink-muted: #8F7E72;
+
+  --vermilion: #B84A39;
+  --vermilion-soft: rgba(184, 74, 57, 0.14);
+  --forest-public: #2E8B57;
+  --amber-admin: #C88A24;
+
+  --brass-gradient: linear-gradient(
+    135deg,
+    #966624 0%,
+    #F5DBA2 36%,
+    #B5843C 72%,
+    #84581B 100%
+  );
+  --vermilion-gradient: linear-gradient(
+    165deg,
+    #C75746 0%,
+    #B84A39 58%,
+    #953628 100%
+  );
+
+  --index-red: rgba(184, 74, 57, 0.48);
+  --index-blue: rgba(88, 136, 184, 0.28);
+  --kraft-base: #D9C2A3;
+  --kraft-border: rgba(122, 93, 62, 0.34);
+
+  /* 2.3 內嵌 SVG 物理噪點材質 (baseFrequency 0.82 紙張纖維 / 1.15 牛皮紙顆粒) */
+  --paper-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+  --kraft-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='k'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.15' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23k)' opacity='0.095'/%3E%3C/svg%3E");
+
+  /* 3. 字體排印變數對接 */
+  --font-editorial: var(--font-serif-tc), "Noto Serif TC", "Songti TC", Georgia, serif;
+  --font-ui: var(--font-sans-tc), "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-code: var(--font-mono-jb), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    "PingFang TC",
-    "Noto Sans TC",
-    "Microsoft JhengHei",
-    sans-serif;
+  font-family: var(--font-ui);
+  color: var(--ink-primary);
+  background-color: var(--desk-wood-base);
+}
+
+::selection {
+  background-color: rgba(184, 74, 57, 0.22);
+  color: var(--ink-primary);
+}
+
+.font-serif-editorial {
+  font-family: var(--font-editorial);
+}
+
+.font-mono-code {
+  font-family: var(--font-code);
+}
+
+/* ==========================================================================
+   胡桃木書桌背景與外圍響應式邊距 (Walnut Desk & Breakpoints)
+   ========================================================================== */
+
+.walnut-desk-bg {
+  background-color: var(--desk-wood-base);
+  background-image:
+    radial-gradient(
+      circle at 50% 24%,
+      rgba(255, 241, 222, 0.18),
+      rgba(26, 15, 8, 0.62) 86%
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(36, 20, 10, 0.14) 0px,
+      rgba(36, 20, 10, 0.14) 2px,
+      transparent 2px,
+      transparent 11px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 232, 204, 0.045) 0px,
+      rgba(255, 232, 204, 0.045) 1px,
+      transparent 1px,
+      transparent 29px
+    );
+  background-attachment: fixed;
+}
+
+.desk-stage {
+  padding: 24px 18px 56px;
+}
+
+/* 頂部 2px 權限光帶 (.brass-top-rail) */
+.brass-top-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 60;
+  background: var(--brass-gradient);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 280ms ease;
+}
+
+.brass-top-rail[data-admin="true"] {
+  opacity: 1;
+}
+
+/* ==========================================================================
+   巴川紙方眼手帳本體 (.tomoe-notebook)
+   ========================================================================== */
+
+.tomoe-notebook {
+  position: relative;
+  max-width: 1220px;
+  margin: 0 auto;
+  border-radius: 14px 18px 18px 14px;
+  background-color: var(--paper-base);
+  background-image:
+    var(--paper-noise),
+    linear-gradient(to right, var(--paper-ruled) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-ruled) 1px, transparent 1px);
+  background-size: 160px 160px, 24px 24px, 24px 24px;
+  border: 1px solid rgba(114, 92, 68, 0.28);
+  box-shadow:
+    2px 2px 0 #ebe3d3,
+    4px 4px 0 #dfd4bf,
+    6px 6px 0 #d2c5ab,
+    0 24px 54px -12px rgba(22, 12, 5, 0.58);
+  padding-left: 22px;
+}
+
+/* 左側裝訂壓痕 (Binding Crease) */
+.tomoe-notebook::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 22px;
+  border-radius: 13px 0 0 13px;
+  background: linear-gradient(
+    90deg,
+    rgba(96, 74, 53, 0.14) 0%,
+    rgba(130, 105, 80, 0.06) 62%,
+    rgba(44, 34, 30, 0.10) 88%,
+    rgba(255, 255, 255, 0.45) 100%
+  );
+  pointer-events: none;
+}
+
+/* 右上角燕尾絲帶書籤 (.ribbon-bookmark) */
+.ribbon-bookmark {
+  position: absolute;
+  top: -6px;
+  right: 32px;
+  width: 38px;
+  height: 58px;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 14px;
+  background: var(--vermilion-gradient);
+  color: #FAF6EE;
+  font-family: var(--font-editorial);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+  filter: drop-shadow(0 4px 6px rgba(32, 16, 8, 0.28));
+  transition:
+    height 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 260ms ease,
+    color 260ms ease;
+  user-select: none;
+}
+
+.ribbon-bookmark[data-admin="true"] {
+  height: 66px;
+  background: var(--brass-gradient);
+  color: #2C221E;
+}
+
+/* 拉絲黃銅品牌書籤夾徽章 */
+.brass-brand-badge {
+  width: 42px;
+  height: 48px;
+  border-radius: 7px 7px 10px 10px;
+  background: var(--brass-gradient);
+  color: #2C221E;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 232, 0.72),
+    inset 0 -1px 2px rgba(74, 46, 10, 0.45),
+    0 3px 8px rgba(44, 28, 12, 0.22);
+}
+
+/* 全域搜尋膠囊輸入框 Focus 印泥紅光暈 */
+.search-capsule-input {
+  border-radius: 20px;
+  background-color: rgba(255, 252, 246, 0.88);
+  border: 1px solid rgba(143, 126, 114, 0.34);
+  color: var(--ink-primary);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.search-capsule-input:focus {
+  outline: none;
+  background-color: #FFFDF9;
+  border-color: var(--vermilion);
+  box-shadow: 0 0 0 3px rgba(184, 74, 57, 0.16);
+}
+
+/* ==========================================================================
+   牛皮紙材質與快速剪貼條 (.kraft-surface)
+   ========================================================================== */
+
+.kraft-surface {
+  background-color: var(--kraft-base);
+  background-image:
+    var(--kraft-grain),
+    linear-gradient(180deg, rgba(255, 247, 232, 0.22) 0%, rgba(138, 103, 66, 0.10) 100%);
+  border: 1px solid var(--kraft-border);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 246, 226, 0.45),
+    0 4px 12px -4px rgba(44, 28, 14, 0.16);
+}
+
+/* ==========================================================================
+   和紙分類便利貼與手撕鋸齒膠帶 (.washi-rail / .washi-note / .washi-tape)
+   ========================================================================== */
+
+.washi-rail {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.washi-note {
+  position: relative;
+  border-radius: 6px;
+  background-image: var(--paper-noise);
+  padding: 14px 10px 10px;
+  text-align: left;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 3px 7px -2px rgba(44, 34, 30, 0.14);
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    outline-color 180ms ease;
+}
+
+/* 嚴禁任何傾斜或旋轉動畫：僅允許微幅垂直上浮 */
+.washi-note:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 7px 14px -4px rgba(44, 34, 30, 0.20);
+}
+
+.washi-note[data-active="true"] {
+  outline: 2px solid var(--vermilion);
+  outline-offset: 1px;
+}
+
+/* 頂部手撕鋸齒邊和紙膠帶 */
+.washi-tape {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 48px;
+  height: 13px;
+  backdrop-filter: blur(1px);
+  box-shadow: 0 1px 2px rgba(44, 34, 30, 0.10);
+  clip-path: polygon(
+    4% 0%, 96% 0%,
+    100% 20%, 95% 42%, 100% 64%, 94% 84%, 98% 100%,
+    2% 100%,
+    6% 82%, 0% 60%, 5% 38%, 0% 18%
+  );
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   三種文具原型卡片 (Archetype-Driven Stationery Cards)
+   嚴格遵守物理忌諱：零預設傾斜、零旋轉動畫、拍立得零負 z-index 偽元素黑塊
+   ========================================================================== */
+
+.stationery-card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.stationery-card-lift {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
+}
+
+.stationery-card-lift:hover {
+  transform: translateY(-3px);
+}
+
+/* 1. 拍立得相紙卡 (archetype: visual) */
+.polaroid-card {
+  background-color: #FDFBF7;
+  background-image: var(--paper-noise);
+  padding: 12px 12px 14px;
+  border-radius: 4px;
+  box-shadow:
+    0 1px 2px rgba(44, 34, 30, 0.08),
+    0 10px 22px -8px rgba(44, 34, 30, 0.22);
+}
+
+.polaroid-card:hover {
+  box-shadow:
+    0 2px 4px rgba(44, 34, 30, 0.10),
+    0 16px 28px -8px rgba(44, 34, 30, 0.28);
+}
+
+/* Public 模式凸版印刷藏書票 (Curated Plate) */
+.curated-plate {
+  background-color: #F4ECDD;
+  background-image:
+    var(--paper-noise),
+    radial-gradient(circle at 50% 35%, rgba(255, 252, 245, 0.85), rgba(232, 219, 198, 0.85));
+  box-shadow: inset 0 0 0 1px rgba(143, 126, 114, 0.25);
+}
+
+/* 2. 圖書館目錄索引卡 (archetype: microblog) */
+.index-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background-color: #FBF8F1;
+  background-image:
+    var(--paper-noise),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 27px,
+      var(--index-blue) 27px,
+      var(--index-blue) 28px
+    );
+  border: 1px solid rgba(143, 126, 114, 0.28);
+  box-shadow:
+    0 1px 2px rgba(44, 34, 30, 0.06),
+    0 8px 20px -8px rgba(44, 34, 30, 0.18);
+}
+
+.index-card:hover {
+  box-shadow:
+    0 2px 4px rgba(44, 34, 30, 0.09),
+    0 14px 26px -8px rgba(44, 34, 30, 0.25);
+}
+
+.index-card-top-bar {
+  height: 5px;
+  width: 100%;
+  background-color: var(--vermilion);
+  opacity: 0.86;
+}
+
+/* 3. 牛皮紙打孔書籤卡 (archetype: article / video / repo) */
+.kraft-bookmark-card {
+  position: relative;
+  border-radius: 8px;
+  background-color: var(--kraft-base);
+  background-image:
+    var(--kraft-grain),
+    linear-gradient(180deg, rgba(255, 248, 235, 0.24) 0%, rgba(128, 92, 54, 0.12) 100%);
+  border: 1px solid var(--kraft-border);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 246, 226, 0.45),
+    0 8px 20px -8px rgba(44, 28, 14, 0.22);
+}
+
+.kraft-bookmark-card:hover {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 246, 226, 0.55),
+    0 14px 28px -8px rgba(44, 28, 14, 0.30);
+}
+
+/* 12px 穿透式圓形打孔洞：透出胡桃木書桌底色並具內陰影與紙緣高光 */
+.kraft-punch-hole {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background-color: var(--desk-wood-base);
+  box-shadow:
+    inset 0 2px 3px rgba(18, 10, 4, 0.72),
+    0 0 0 1.5px rgba(255, 246, 226, 0.52);
+}
+
+/* ==========================================================================
+   右側滑出式活頁閱讀抽屜 (Slide-Over Detail Drawer — Native <dialog>)
+   ========================================================================== */
+
+.slide-drawer-dialog {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.slide-drawer-dialog::backdrop {
+  background-color: rgba(28, 17, 9, 0.48);
+  backdrop-filter: blur(2px);
+}
+
+.slide-drawer-sheet {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100svh;
+  width: min(540px, calc(100vw - 20px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px 0 0 16px;
+  background-color: var(--paper-base);
+  background-image: var(--paper-noise);
+  border-left: 1px solid rgba(114, 92, 68, 0.32);
+  box-shadow: -16px 0 44px -8px rgba(20, 11, 4, 0.48);
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .slide-drawer-dialog[open] .slide-drawer-sheet {
+    animation: drawer-slide-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .slide-drawer-dialog[open]::backdrop {
+    animation: drawer-backdrop-in 200ms ease both;
+  }
+}
+
+@keyframes drawer-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes drawer-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 活頁資料夾凸起頁籤 (.folder-tabs) */
+.folder-tabs-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background-color: var(--paper-ledger);
+  padding: 8px 18px 0;
+  border-bottom: 1px solid rgba(143, 126, 114, 0.28);
+}
+
+.folder-tabs-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.folder-tab-btn {
+  position: relative;
+  flex: none;
+  border-radius: 9px 9px 0 0;
+  padding: 8px 14px;
+  font-family: var(--font-editorial);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  background-color: rgba(232, 221, 203, 0.65);
+  border: 1px solid transparent;
+  border-bottom: none;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.folder-tab-btn:hover {
+  color: var(--ink-primary);
+  background-color: rgba(250, 246, 238, 0.65);
+}
+
+/* WCAG 1.4.1：以頁籤邊框與無縫紙面連接（非僅靠顏色）標示選中頁籤 */
+.folder-tab-btn[aria-selected="true"] {
+  background-color: var(--paper-base);
+  color: var(--vermilion);
+  border-color: rgba(143, 126, 114, 0.28);
+  margin-bottom: -1px;
+  padding-bottom: 9px;
+  z-index: 2;
+}
+
+/* ==========================================================================
+   6. 響應式斷點規範 (Responsive Breakpoints: <= 960px 平板 / <= 640px 手機)
+   ========================================================================== */
+
+@media (max-width: 960px) {
+  .washi-rail {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .stationery-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .desk-stage {
+    padding: 10px 8px 28px;
+  }
+
+  .tomoe-notebook {
+    padding-left: 12px;
+    border-radius: 12px;
+  }
+
+  .tomoe-notebook::before {
+    width: 12px;
+    border-radius: 11px 0 0 11px;
+  }
+
+  .ribbon-bookmark {
+    right: 16px;
+    width: 34px;
+  }
+
+  /* 手機端：和紙便利貼轉為單行橫向平滑捲動軌道（每張固定寬度 130px，隱藏捲軸） */
+  .washi-rail {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: inline proximity;
+    gap: 10px;
+    padding: 8px 2px 6px;
+  }
+
+  .washi-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .washi-note {
+    flex: 0 0 130px;
+    width: 130px;
+    scroll-snap-align: start;
+  }
+
+  .stationery-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  /* 手機端活頁閱讀抽屜：左右各留 10px 邊距自適應 */
+  .slide-drawer-sheet {
+    right: 10px;
+    left: 10px;
+    top: 8px;
+    height: calc(100svh - 16px);
+    width: auto;
+    border-radius: 14px;
+    border: 1px solid rgba(114, 92, 68, 0.34);
+  }
 }

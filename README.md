@@ -153,8 +153,9 @@ likestash/
 ├── docs/                                   # 架構規格書、部署教學與上游 SQLite 對帳基準文件
 │   ├── README.md                           # 文件目錄導覽索引 (Documentation Index)
 │   ├── DEPLOYMENT.md                       # 手把手雲端部署指南 (對齊新版 GCP Cloud Run UI 與 Neon)
-│   ├── architecture/                       # 本專案網站核心建置規格
-│   │   └── collection-website-architecture-spec.md
+│   ├── architecture/                       # 本專案網站核心建置與視覺互動規格
+│   │   ├── collection-website-architecture-spec.md
+│   │   └── design.md
 │   └── upstream/                           # 上游 Meta Muse 雙空間規格、對帳報告與 SQLite DDL
 │       ├── ig-liked-space-design.md
 │       ├── threads-liked-space-spec.md
@@ -190,7 +191,8 @@ likestash/
 │       ├── url-normalizer.ts               # URL 標準化去重與平台/內容原型自動識別器
 │       ├── og-parser.ts                    # Tier 0 零 AI OpenGraph / oEmbed 解析器 (含 SSRF 防護)
 │       ├── gcs.ts                          # GCS 安全鍵正規化、雙尺寸寫入與 30 分鐘時間窗 V4 Signed URL 簽發
-│       └── search.ts                       # pg_trgm + ILIKE 多關鍵詞交集搜尋與公開/私人 DTO 硬隔離建構器
+│       ├── search.ts                       # pg_trgm + ILIKE 多關鍵詞交集搜尋與公開/私人 DTO 硬隔離建構器
+│       └── washi-theme.ts                  # 六色莫蘭迪和紙分類色票映射與時間戳記格式化工具
 ├── .dockerignore                           # Docker 容器建置忽略清單
 ├── .env.example                            # 環境變數範本檔 (複製為 .env.local 使用)
 ├── .gitignore                              # Git 版本控制忽略清單
@@ -245,6 +247,7 @@ NEXT_PUBLIC_FIREBASE_CONFIG='{"apiKey":"...","authDomain":"...","projectId":"...
 | 文件定位 | 文件名稱 | 對應範圍 / 版本 | 檔案連結 | 核心內容說明 |
 | :--- | :--- | :--- | :--- | :--- |
 | **⭐ 網站主規格書** | **跨平台個人知識收藏網站完整架構規格** | **Next.js + GCP + Neon (`v1.2.1`)** | [`docs/architecture/collection-website-architecture-spec.md`](docs/architecture/collection-website-architecture-spec.md) | **本專案核心建置藍圖**：技術選型、`visibility` 公開展示與版權分流矩陣、通用解耦 PostgreSQL DDL、Muse Push API 與多網站通用收集預留設計。 |
+| **🎨 設計語言規格** | **設計語言與全頁互動規格書** | **Tactile Editorial Stationery Desk** | [`docs/architecture/design.md`](docs/architecture/design.md) | **UI/UX 視覺與互動規範**：胡桃木書桌 × 巴川紙手帳材質配方、和紙分類色票、三種文具原型卡片與活頁閱讀抽屜互動矩陣。 |
 | **🚀 雲端部署教學** | **完整雲端部署與本地設定指南** | **Cloud Run (新版 UI) + Neon + GCS** | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | **手把手建置 SOP**：Neon 初始化、自建 `likestash-runner` 服務帳號消除順序死結、新版 Cloud Run UI 逐欄對照表與常見問題排查。 |
 | 上游 IG 規格 | IG 按愛心／珍藏整理空間規格 | Meta Muse IG (`v2.1`) | [`docs/upstream/ig-liked-space-design.md`](docs/upstream/ig-liked-space-design.md) | 統一 7 表＋FTS5 正規化架構、八大分類 `slug`、冷熱分離懶載入、代表縮圖補齊與外部推送佇列設計。 |
 | 上游 Threads 規格 | Threads 按愛心整理空間規格 | Meta Muse Threads (`v3.1`) | [`docs/upstream/threads-liked-space-spec.md`](docs/upstream/threads-liked-space-spec.md) | 1,521+ 則無損遷移、作者串文自動合併、純文字本地預篩補圖管線與外部推送 Actions 對齊規範。 |

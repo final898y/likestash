@@ -1,24 +1,24 @@
 'use client';
 
-import { useState } from 'react';
-import { Lock, Search, Star, Tag, X } from 'lucide-react';
+import { Lock, RotateCcw, Star, Tag } from 'lucide-react';
 import type { ItemStatus, VisibilityMode } from '@/db/schema';
 import type { CategorySummaryDto, TagSummaryDto } from '@/lib/search';
+import { getWashiSwatch, WASHI_SWATCHES } from '@/lib/washi-theme';
 
 interface FilterBarProps {
   isAdmin: boolean;
   categories: CategorySummaryDto[];
+  totalAllCount: number;
   topTags: TagSummaryDto[];
   activeCategorySlug: string;
   activeTag: string;
-  query: string;
+  hasSearchQuery: boolean;
   sortBy: 'collected' | 'posted';
   status: ItemStatus | 'all';
   visibility: VisibilityMode | 'all';
   starredOnly: boolean;
   onSelectCategory: (slug: string) => void;
   onSelectTag: (tag: string) => void;
-  onSubmitQuery: (q: string) => void;
   onChangeSort: (sortBy: 'collected' | 'posted') => void;
   onChangeStatus: (status: ItemStatus | 'all') => void;
   onChangeVisibility: (visibility: VisibilityMode | 'all') => void;
@@ -29,219 +29,253 @@ interface FilterBarProps {
 export function FilterBar({
   isAdmin,
   categories,
+  totalAllCount,
   topTags,
   activeCategorySlug,
   activeTag,
-  query,
+  hasSearchQuery,
   sortBy,
   status,
   visibility,
   starredOnly,
   onSelectCategory,
   onSelectTag,
-  onSubmitQuery,
   onChangeSort,
   onChangeStatus,
   onChangeVisibility,
   onToggleStarred,
   onResetFilters,
 }: FilterBarProps) {
-  const [draftQuery, setDraftQuery] = useState(query);
+  const activeCategoryObj = categories.find(
+    (c) => c.slug === activeCategorySlug
+  );
+  const activeCategoryLabel =
+    activeCategorySlug === 'all'
+      ? '全部藏書'
+      : (activeCategoryObj?.name ?? activeCategorySlug);
 
   const hasActiveFilter =
     activeCategorySlug !== 'all' ||
     Boolean(activeTag) ||
-    Boolean(query) ||
+    hasSearchQuery ||
     status !== 'all' ||
     visibility !== 'all' ||
     starredOnly;
 
+  const allSwatch = WASHI_SWATCHES.linen;
+
   return (
-    <div className="space-y-3">
-      {/* 搜尋列與排序／管理員專屬狀態篩選 */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            onSubmitQuery(draftQuery.trim());
-          }}
-          className="relative min-w-[240px] flex-1"
-        >
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-stone-400" />
-          <input
-            type="search"
-            value={draftQuery}
-            onChange={(e) => setDraftQuery(e.target.value)}
-            placeholder={
-              isAdmin
-                ? '雙軌全文檢索：標題、摘要、合併原文、逐字稿、OCR、筆記...'
-                : '公開檢索：標題、作者、網域、分類、標籤、AI 繁中摘要...'
-            }
-            className="w-full rounded-xl border border-stone-200 bg-white py-2 pr-9 pl-10 text-sm outline-none transition focus:border-violet-500 dark:border-stone-800 dark:bg-stone-900"
-          />
-          {draftQuery && (
+    <section aria-label="主題分類與進階篩選" className="space-y-3.5">
+      {/* 標題與當前分類狀態提示 */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="font-serif-editorial text-sm font-bold text-[#2C221E]">
+            主題和紙索引
+          </span>
+          <span className="font-mono-code text-[11px] text-[#8F7E72]">
+            WASHI · CATEGORY RAIL
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2.5 text-xs text-[#68584D]">
+          <span>
+            當前書架：
+            <strong className="font-serif-editorial text-[#2C221E]">
+              {activeCategoryLabel}
+            </strong>
+          </span>
+
+          {hasActiveFilter && (
             <button
               type="button"
-              onClick={() => {
-                setDraftQuery('');
-                onSubmitQuery('');
-              }}
-              aria-label="清除搜尋詞"
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+              onClick={onResetFilters}
+              className="inline-flex items-center gap-1 rounded-full border border-[#B84A39]/35 bg-[#B84A39]/8 px-2.5 py-0.5 text-[11px] font-medium text-[#B84A39] transition hover:bg-[#B84A39]/15"
             >
-              <X className="h-4 w-4" />
+              <RotateCcw className="h-3 w-3" />
+              重設篩選
             </button>
           )}
-        </form>
-
-        <select
-          value={sortBy}
-          onChange={(e) =>
-            onChangeSort(e.target.value as 'collected' | 'posted')
-          }
-          aria-label="排序依據"
-          className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-700 outline-none dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300"
-        >
-          <option value="collected">依收藏時間排序</option>
-          <option value="posted">依原貼文發布日排序</option>
-        </select>
-
-        {isAdmin && (
-          <>
-            <select
-              value={status}
-              onChange={(e) =>
-                onChangeStatus(e.target.value as ItemStatus | 'all')
-              }
-              aria-label="整理狀態篩選"
-              className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-700 outline-none dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300"
-            >
-              <option value="all">全部未封存</option>
-              <option value="inbox">收件匣 (Inbox)</option>
-              <option value="actionable">待辦行動 (Actionable)</option>
-              <option value="reference">知識參考 (Reference)</option>
-              <option value="archived">已封存 (Archived)</option>
-            </select>
-
-            <select
-              value={visibility}
-              onChange={(e) =>
-                onChangeVisibility(e.target.value as VisibilityMode | 'all')
-              }
-              aria-label="公開或私密篩選"
-              className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-700 outline-none dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300"
-            >
-              <option value="all">全部可見度</option>
-              <option value="public">公開展示 (Public)</option>
-              <option value="private">僅本人私密 (Private)</option>
-            </select>
-
-            <button
-              type="button"
-              onClick={onToggleStarred}
-              className={`inline-flex items-center gap-1 rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                starredOnly
-                  ? 'border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-600 dark:bg-amber-950/50 dark:text-amber-200'
-                  : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300'
-              }`}
-            >
-              <Star
-                className={`h-3.5 w-3.5 ${starredOnly ? 'fill-amber-400 text-amber-500' : ''}`}
-              />
-              星號精選
-            </button>
-          </>
-        )}
-
-        {hasActiveFilter && (
-          <button
-            type="button"
-            onClick={() => {
-              setDraftQuery('');
-              onResetFilters();
-            }}
-            className="rounded-xl px-2.5 py-2 text-xs font-medium text-violet-600 hover:bg-violet-50 dark:text-violet-400 dark:hover:bg-violet-950/40"
-          >
-            重設篩選
-          </button>
-        )}
+        </div>
       </div>
 
-      {/* 主分類色票膠囊列 */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      {/* 4.3 和紙分類便利貼列 (桌面 6 欄 / 平板 3 欄 / 手機單行橫向捲動 130px) */}
+      <div className="washi-rail pt-1.5">
+        {/* 第一張：全部藏書 (all) */}
         <button
           type="button"
+          data-active={activeCategorySlug === 'all' ? 'true' : 'false'}
           onClick={() => onSelectCategory('all')}
-          className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-            activeCategorySlug === 'all'
-              ? 'border-stone-900 bg-stone-900 text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900'
-              : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300'
-          }`}
+          className="washi-note cursor-pointer"
+          style={{
+            backgroundColor: allSwatch.bg,
+            border: `1px solid ${allSwatch.border}`,
+          }}
         >
-          全部分類
+          <span
+            aria-hidden="true"
+            className="washi-tape"
+            style={{ backgroundColor: allSwatch.tapeBg }}
+          />
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: allSwatch.dot }}
+              />
+              <span className="font-serif-editorial line-clamp-1 text-[13px] font-bold text-[#2C221E]">
+                全部藏書
+              </span>
+            </span>
+            <span className="font-mono-code shrink-0 text-[11px] text-[#68584D]">
+              {totalAllCount}
+            </span>
+          </div>
+          <div className="font-mono-code mt-1 truncate text-[10.5px] text-[#8F7E72]">
+            all
+          </div>
         </button>
 
-        {categories.map((cat) => {
+        {/* 動態資料庫分類便利貼 */}
+        {categories.map((cat, idx) => {
+          const swatch = getWashiSwatch(cat.slug, idx);
           const isSelected = activeCategorySlug === cat.slug;
           return (
             <button
               key={cat.slug}
               type="button"
-              onClick={() =>
-                onSelectCategory(isSelected ? 'all' : cat.slug)
-              }
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                isSelected
-                  ? 'border-transparent text-white shadow-xs'
-                  : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300'
-              }`}
-              style={
-                isSelected ? { backgroundColor: cat.color } : undefined
-              }
+              data-active={isSelected ? 'true' : 'false'}
+              onClick={() => onSelectCategory(isSelected ? 'all' : cat.slug)}
+              className="washi-note cursor-pointer"
+              style={{
+                backgroundColor: swatch.bg,
+                border: `1px solid ${swatch.border}`,
+              }}
             >
               <span
-                className="h-2 w-2 rounded-full"
-                style={{
-                  backgroundColor: isSelected ? '#ffffff' : cat.color,
-                }}
+                aria-hidden="true"
+                className="washi-tape"
+                style={{ backgroundColor: swatch.tapeBg }}
               />
-              <span>{cat.name}</span>
-              {!cat.isPublic && (
-                <Lock className="h-3 w-3 opacity-75" />
-              )}
-              <span className="opacity-70">{cat.count}</span>
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: swatch.dot }}
+                  />
+                  <span className="font-serif-editorial truncate text-[13px] font-bold text-[#2C221E]">
+                    {cat.name}
+                  </span>
+                </span>
+                <span className="font-mono-code inline-flex shrink-0 items-center gap-0.5 text-[11px] text-[#68584D]">
+                  {!cat.isPublic && (
+                    <Lock className="h-2.5 w-2.5 text-[#966624]" />
+                  )}
+                  {cat.count}
+                </span>
+              </div>
+              <div className="font-mono-code mt-1 truncate text-[10.5px] text-[#8F7E72]">
+                {cat.slug}
+              </div>
             </button>
           );
         })}
       </div>
 
-      {/* 熱門標籤雲 */}
-      {topTags.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          <span className="inline-flex items-center gap-1 text-xs text-stone-400">
-            <Tag className="h-3 w-3" />
-            熱門標籤：
-          </span>
-          {topTags.map((t) => {
-            const isSelected = activeTag === t.name;
-            return (
+      {/* 次級書目排序與管理員進階篩選列 */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={sortBy}
+            onChange={(e) =>
+              onChangeSort(e.target.value as 'collected' | 'posted')
+            }
+            aria-label="排序依據"
+            className="rounded-full border border-[#8F7E72]/35 bg-[#F2E8D7]/75 px-3 py-1.5 text-xs font-medium text-[#2C221E] outline-none transition focus:border-[#B84A39]"
+          >
+            <option value="collected">依收藏入冊時間</option>
+            <option value="posted">依原始發布日期</option>
+          </select>
+
+          {isAdmin && (
+            <>
+              <select
+                value={status}
+                onChange={(e) =>
+                  onChangeStatus(e.target.value as ItemStatus | 'all')
+                }
+                aria-label="整理狀態篩選"
+                className="rounded-full border border-[#8F7E72]/35 bg-[#F2E8D7]/75 px-3 py-1.5 text-xs font-medium text-[#2C221E] outline-none transition focus:border-[#B84A39]"
+              >
+                <option value="all">全部未封存</option>
+                <option value="inbox">收件匣 (Inbox)</option>
+                <option value="actionable">待辦行動 (Actionable)</option>
+                <option value="reference">知識參考 (Reference)</option>
+                <option value="archived">已封存 (Archived)</option>
+              </select>
+
+              <select
+                value={visibility}
+                onChange={(e) =>
+                  onChangeVisibility(e.target.value as VisibilityMode | 'all')
+                }
+                aria-label="公開或私密篩選"
+                className="rounded-full border border-[#8F7E72]/35 bg-[#F2E8D7]/75 px-3 py-1.5 text-xs font-medium text-[#2C221E] outline-none transition focus:border-[#B84A39]"
+              >
+                <option value="all">全部可見度</option>
+                <option value="public">公開書架 (Public)</option>
+                <option value="private">私密書房 (Private)</option>
+              </select>
+
               <button
-                key={t.name}
                 type="button"
-                onClick={() => onSelectTag(isSelected ? '' : t.name)}
-                className={`rounded-md px-2 py-0.5 text-xs transition ${
-                  isSelected
-                    ? 'bg-violet-600 font-medium text-white'
-                    : 'bg-stone-100 text-stone-600 hover:bg-stone-200 dark:bg-stone-900 dark:text-stone-400 dark:hover:bg-stone-800'
+                onClick={onToggleStarred}
+                className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                  starredOnly
+                    ? 'border-[#C88A24] bg-[#F5DBA2]/45 text-[#2C221E]'
+                    : 'border-[#8F7E72]/35 bg-[#F2E8D7]/75 text-[#68584D] hover:border-[#8F7E72]/65 hover:text-[#2C221E]'
                 }`}
               >
-                #{t.name}
-                <span className="ml-1 opacity-60">{t.count}</span>
+                <Star
+                  className={`h-3.5 w-3.5 ${
+                    starredOnly
+                      ? 'fill-[#C88A24] text-[#966624]'
+                      : 'text-[#8F7E72]'
+                  }`}
+                />
+                星號藏書
               </button>
-            );
-          })}
+            </>
+          )}
         </div>
-      )}
-    </div>
+
+        {/* 熱門標籤雲 */}
+        {topTags.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 text-[11px] text-[#8F7E72]">
+              <Tag className="h-3 w-3" />
+              索引籤：
+            </span>
+            {topTags.slice(0, 8).map((t) => {
+              const isSelected = activeTag === t.name;
+              return (
+                <button
+                  key={t.name}
+                  type="button"
+                  onClick={() => onSelectTag(isSelected ? '' : t.name)}
+                  className={`font-mono-code rounded-full border px-2.5 py-0.5 text-[11px] transition ${
+                    isSelected
+                      ? 'border-[#2C221E] bg-[#2C221E] font-medium text-[#FAF6EE]'
+                      : 'border-[#8F7E72]/30 bg-[#FAF6EE]/80 text-[#68584D] hover:border-[#2C221E]/50 hover:text-[#2C221E]'
+                  }`}
+                >
+                  #{t.name}
+                  <span className="ml-1 opacity-65">{t.count}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
