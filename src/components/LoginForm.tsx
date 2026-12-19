@@ -80,12 +80,14 @@ export function LoginForm({ firebaseConfig }: LoginFormProps) {
           返回公開書架（Public Showcase）
         </Link>
 
-        <div className="mb-5 flex items-center gap-3">
-          <div className="brass-brand-badge flex items-center justify-center">
-            <span className="font-serif-editorial text-2xl font-bold text-[#2C221E]">
-              L
-            </span>
-          </div>
+        <div className="mb-5 flex items-center gap-3.5">
+          <img
+            src="/brand/icon.svg"
+            alt="LikeStash"
+            width={48}
+            height={48}
+            className="h-12 w-12 shrink-0 drop-shadow-xs"
+          />
           <div>
             <span className="font-mono-code rounded border border-[#B84A39]/55 bg-[#B84A39]/8 px-1.5 py-0.5 text-[10px] font-semibold text-[#B84A39]">
               PRIVATE VAULT

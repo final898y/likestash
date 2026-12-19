@@ -150,12 +150,14 @@ PostgreSQL 資料庫透過冷熱分離（Hot/Cold Table Separation）完整收�
 
 ```text
 likestash/
-├── docs/                                   # 架構規格書、部署教學與上游 SQLite 對帳基準文件
+├── docs/                                   # 架構規格書、部署教學、品牌設計與上游 SQLite 對帳基準文件
 │   ├── README.md                           # 文件目錄導覽索引 (Documentation Index)
 │   ├── DEPLOYMENT.md                       # 手把手雲端部署指南 (對齊新版 GCP Cloud Run UI 與 Neon)
 │   ├── architecture/                       # 本專案網站核心建置與視覺互動規格
 │   │   ├── collection-website-architecture-spec.md
 │   │   └── design.md
+│   ├── brand/                              # 品牌識別設計參考圖 (Brand Identity Specs)
+│   │   └── brand-identity-spec.jpg
 │   └── upstream/                           # 上游 Meta Muse 雙空間規格、對帳報告與 SQLite DDL
 │       ├── ig-liked-space-design.md
 │       ├── threads-liked-space-spec.md
@@ -163,8 +165,16 @@ likestash/
 │       ├── ig-schema.sql
 │       └── threads-schema.sql
 ├── drizzle/                                # Drizzle SQL 遷移歷史檔 (Migrations)
+├── public/                                 # 公開靜態資源 (品牌 Logo 與圖示資產)
+│   └── brand/
+│       ├── logo.png                        # 標頭橫向完整 Logo (透明去背 Retina PNG)
+│       ├── icon.svg                        # 品牌向量圖示 (正規化方形 viewBox)
+│       └── icon.png                        # 高解析品牌圖示 (512×512 PNG)
 ├── src/
 │   ├── app/
+│   │   ├── icon.svg                        # 網站向量 Favicon (Next.js App Router 自動掛載)
+│   │   ├── icon.png                        # 網站 PNG Favicon 備援 (192×192)
+│   │   ├── apple-icon.png                  # iOS Apple Touch Icon (180×180)
 │   │   ├── layout.tsx                      # 全域主題與 Firebase Auth Provider
 │   │   ├── page.tsx                        # 首頁：跨平台收藏總覽 (依登入態 SSR 隔離欄位)
 │   │   ├── login/page.tsx                  # 管理員 Google 登入頁

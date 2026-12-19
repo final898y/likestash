@@ -303,33 +303,24 @@ export function CollectionWorkspace({
             {/* 4.1 頂部品牌識別與全域搜尋／雙軌模式切換列 */}
             <header className="flex flex-col gap-4 border-b border-[#8F7E72]/28 pb-5 pr-10 lg:flex-row lg:items-center lg:justify-between lg:pr-14">
               {/* 左側品牌識別區 */}
-              <div className="flex items-center gap-3.5">
+              <div className="min-w-0">
                 <Link
                   href="/"
                   aria-label="LikeStash 首頁"
-                  className="brass-brand-badge flex shrink-0 items-center justify-center"
+                  className="inline-flex items-center transition-opacity hover:opacity-90"
                 >
-                  <span className="font-serif-editorial text-2xl font-bold leading-none text-[#2C221E]">
-                    L
-                  </span>
+                  <img
+                    src="/brand/logo.png"
+                    alt="LikeStash EX·LIBRIS"
+                    width={623}
+                    height={160}
+                    fetchPriority="high"
+                    className="h-10 w-auto sm:h-11"
+                  />
                 </Link>
-
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href="/"
-                      className="font-serif-editorial text-2xl font-bold tracking-tight text-[#2C221E]"
-                    >
-                      LikeStash
-                    </Link>
-                    <span className="font-mono-code rounded border border-[#B84A39]/55 bg-[#B84A39]/8 px-1.5 py-0.5 text-[10.5px] font-semibold tracking-wider text-[#B84A39]">
-                      EX·LIBRIS
-                    </span>
-                  </div>
-                  <p className="mt-0.5 truncate text-xs text-[#68584D]">
-                    陽光胡桃木書桌上的跨平台個人知識收藏與策展手帳
-                  </p>
-                </div>
+                <p className="mt-1 truncate text-xs text-[#68584D]">
+                  陽光胡桃木書桌上的跨平台個人知識收藏與策展手帳
+                </p>
               </div>
 
               {/* 右側全域搜尋膠囊與雙軌模式切換鈕 */}

@@ -28,7 +28,8 @@ ENV HOSTNAME="0.0.0.0"
 RUN groupadd --system --gid 1001 nodejs && \
     useradd --system --uid 1001 --gid nodejs nextjs
 
-# 複製 standalone 輸出與靜態資源（含 sharp 原生執行時依賴）
+# 複製 standalone 輸出與靜態資源（含 public 品牌資產與 sharp 原生執行時依賴）
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
